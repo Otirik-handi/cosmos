@@ -250,14 +250,25 @@ const storagePanelLabClient = {
         id: "backup-2026-09-10.sqlite",
         name: "backup-2026-09-10.sqlite",
         byteSize: 12_345_678,
+        databaseBytes: 12_345_678,
+        blobBytes: 0,
+        blobFileCount: 0,
+        includesBlobs: false,
         createdAt: "2026-09-10T08:00:00.000Z",
     }],
-    createBackup: async () => ({
-        id: "backup-new.sqlite",
-        name: "backup-new.sqlite",
-        byteSize: 12_345_678,
-        createdAt: "2026-09-10T08:00:00.000Z",
-    }),
+    createBackup: async (input?: { includeBlobs?: boolean }) => {
+        const includesBlobs = input?.includeBlobs ?? true;
+        return {
+            id: "backup-new",
+            name: "backup-new",
+            byteSize: includesBlobs ? 16_539_982 : 12_345_678,
+            databaseBytes: 12_345_678,
+            blobBytes: includesBlobs ? 4_194_304 : 0,
+            blobFileCount: includesBlobs ? 12 : 0,
+            includesBlobs,
+            createdAt: "2026-09-10T08:00:00.000Z",
+        };
+    },
     restoreBackup: async () => ({ ok: true, id: "backup-new.sqlite", action: "backup.restored" }),
     exportUserData: async () => ({
         schemaVersion: 1,

@@ -84,3 +84,8 @@ OPS-003 要求用户能查看 Blob/Artifact/缓存/数据库占用并分层归�
 - 导出需要包含内容库、需要落盘产物或需要导入/恢复导出件；
 - 引入增量/云端备份、备份加密、跨机迁移或 Blob 备份；
 - 数据库改用 WAL 模式或引入多进程并发写，`VACUUM INTO`/文件复制的一致性假设需重评。
+
+## 2026-12-10 增量演进注记
+
+- **OPS-004 整库备份补齐 Blob 目录（触发 Revisit Gate「Blob 备份」项）**：在独立 worktree `feat/phase2-closure` 落地。`POST /backups` 默认生成目录快照 `backup-<ts>/`（包含 `cosmos.sqlite`、`blobs/` 与 `manifest.json`），支持可选参数 `{ includeBlobs: false }` 仅备份数据库；`backupSnapshotSchema` 扩展 `databaseBytes`、`blobBytes`、`blobFileCount` 与 `includesBlobs` 字段。
+- **恢复与向后兼容**：向后兼容旧 `.sqlite` 备份；恢复含 Blob 备份时对 `blobs/` 执行 staging 原子切换并在失败时回滚，恢复旧 `.sqlite` 或仅数据库备份时保留现有 `blobs/` 目录不动；恢复前统一生成含 Blob 的 `pre-restore-<ts>/` 保护备份；Web 存储面板同步升级。

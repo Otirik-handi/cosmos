@@ -1,7 +1,7 @@
 import "reflect-metadata";
-import { Controller, Get, Inject, NotFoundException, Param, Post, StreamableFile } from "@nestjs/common";
-import type { HealthResponse } from "@cosmos/api-views";
-import { exportFileName } from "../../../shared/http/index.js";
+import { Body, Controller, Get, Inject, NotFoundException, Param, Post, StreamableFile } from "@nestjs/common";
+import { createBackupCommandSchema, type HealthResponse } from "@cosmos/api-views";
+import { exportFileName, parseWithSchema } from "../../../shared/http/index.js";
 import type { SystemOperationsPort } from "../ports/system-operations.port.js";
 
 export const SYSTEM_OPERATIONS_PORT = "COSMOS_SYSTEM_OPERATIONS";
@@ -50,8 +50,11 @@ export class SystemOperationsController {
     }
 
     @Post("backups")
-    async createBackup() {
-        return this.operations.createBackup();
+    async createBackup(@Body() body?: unknown) {
+        const command = parseWithSchema(createBackupCommandSchema, body, { defaultValue: {} });
+        return this.operations.createBackup({
+            includeBlobs: command.includeBlobs ?? true,
+        });
     }
 
     @Post("backups/:backupId/restores")
