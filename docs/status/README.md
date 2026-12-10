@@ -52,7 +52,7 @@ Source 按 `sourceDefinitionRef + operationId + config` 创建为停用状态，
 - Provider 删除为同步 204，有子模型则拒绝，默认 ID 不保护模型删除；默认库升级、真实公网外呼与生产部署未验。
 - Task 40 独立 Worker 真实 HTTPS 组合、执行中崩溃与长压属范围外补强，未验。
 
-下一步：推进 Agent Session、多文件页面文件夹与沙箱写回 Bridge v2，或按需补做真实 Provider 外呼与生产部署验收。
+下一步（已确认优先级——路线 A，继续补全 Phase 3 核心体验）：推进 Workspace `custom` 沙箱写回 Bridge v2（及按需扩展多文件页面包）与 Agent Session / Knowledge Manager Web Chat；真实 Provider 外呼与生产部署验收按需穿插。
 **2026-09-18 复核与 Phase 2 收口（2026-09-15–24）**：完整记录已移入 [`history-2026-09-5.md`](history/history-2026-09-5.md) 与 [`history-2026-09-4.md`](history/history-2026-09-4.md)。仍开着的项：
 
 - 批注正文字符级锚点；代码行数治理（`product-fixtures.tsx` 1192 行待组件实验室重做，其余在基线内）。

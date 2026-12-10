@@ -163,7 +163,7 @@ Story 调用费用的已接受目标与 conformance 留在 [API Draft](../api/00
 - **Host 权威：** Kernel 只拥有脚本/journal 语义；SQL TaskStore 拥有 Run/Job/lease/retry/Completion 状态。Wakeup、HTTP 连接、内存 Registry、SSE 和日志都不能另立终态。
 - **双 fencing：** 写领域数据或 Domain Event 前同时验证 Workflow Run lease、Activity Job lease 和所需 kernel revision；token 仅用于内部校验，不能进入 Job payload、Kernel state、Manifest、Product API 或 Worker Admin 投影。旧 owner 的 heartbeat/complete/write 必须 fail closed。
 - **幂等与 at-least-once：** Envelope、Activity、Completion、Observation、Domain Event 和外部 Action 都以显式 idempotency key/receipt 或 CAS 处理重复；不能宣称 exactly-once。
-- **Projection：** Product Run 将内部 `waiting` 映射为公开 `running`，`completed` 映射为公开 `succeeded`；Source 公开配置由 Controller 白名单化。Asset 的公开投影在 API 边界剥离内部 Blob key：feed、search、entries、story、entry、revision 六条读路由都经 `toPublicAsset` 逐个挑字段（`apps/api/src/app.controller/public-projection.ts`），公开读 DTO 由 contracts 的 `publicAssetSnapshotSchema` 校验，该 schema 从 `assetSnapshotSchema` 省略 `storageKey`。仓储内部的 Asset snapshot（`PrismaCosmosRepository.toAssetSnapshot`）仍带 `storageKey`，只服务 Blob 读写与内部用例，不是公开面。其余 lease token、Secret、绝对路径和任意 payload 的边界仍以对应组件正文与实际投影为准。
+- **Projection：** Product Run 将内部 `waiting` 映射为公开 `running`，`completed` 映射为公开 `succeeded`；Source 公开配置由 Controller 白名单化。Asset 的公开投影在 API 边界剥离内部 Blob key：feed、search、entries、story、entry、revision 六条读路由都经 `toPublicAsset` 逐个挑字段（`apps/backend/src/modules/content/application/public-projection.ts`），公开读 DTO 由 `@cosmos/api-views` 的 `publicAssetSnapshotSchema` 校验，该 schema 从 `assetSnapshotSchema` 省略 `storageKey`。仓储内部的 Asset snapshot（`apps/backend/src/modules/content/adapters/content-helpers.ts` 的 `toAssetSnapshot`）仍带 `storageKey`，只服务 Blob 读写与内部用例，不是公开面。其余 lease token、Secret、绝对路径和任意 payload 的边界仍以对应组件正文与实际投影为准。
 - **Blob/Value：** Blob Root 和 Data Root 必须 containment；Blob key 为 SHA-256 内容寻址。Workflow Value 使用 canonical JSON 和 `application/json`，读取时同时验证 key、hash、byteSize、mediaType，再返回 structured clone。
 - **默认运行路径：** Worker 无条件启用 Durable Host（`COSMOS_WORKFLOW_HOST_ENABLED` 与旧 `IngestionWorker`/`IngestionService` 已退役，残留 env 自动忽略）；3 类探测由独立 `ProbeWorker`（`"probe"` 泳道）消费持久 `Job`。空 definitions 或 actions 的 Host 组合必须拒绝启动，不能以“空目录”伪装成功。
 - **本地默认值：** `COSMOS_DATA_ROOT` 默认 `.cosmos`，Blob Root 默认 `.cosmos/blobs`；API 默认 `127.0.0.1:14310`，Worker Admin 默认 `127.0.0.1:9091`；Worker poll 默认 30,000 ms、lease 默认 120,000 ms。环境覆盖、取值范围和安全约束由相应组件 spec 详述。
@@ -173,7 +173,7 @@ Story 调用费用的已接受目标与 conformance 留在 [API Draft](../api/00
 
 ### 4.1 当前公开投影安全验收事实
 
-`storageKey` 由 contracts 的 `assetSnapshotSchema` 定义、由 repository mapper 填充，公开面已剥离：六条公开读路由经 `toPublicAsset` 挑字段后返回，公开读 DTO 使用 `publicAssetSnapshotSchema`，因此该字段不出现在这些 HTTP 响应里。回归锚点是 [`apps/api/src/app.controller.public-projection.test.ts`](../../apps/backend/test/composition/public-projection.test.ts)——逐路由断言整份响应 JSON 不含该字段名。仓储内部的 Asset snapshot 仍携带它，属内部投影，不是公开泄露。这一条成立不代表其它未验证边界（Docker、browser/e2e、真实来源、跨进程 recovery 等）已验证。
+`storageKey` 由 `@cosmos/api-views` 的 `assetSnapshotSchema` 定义、由仓储映射 `toAssetSnapshot` 填充，公开面已剥离：六条公开读路由经 `toPublicAsset` 挑字段后返回，公开读 DTO 使用 `publicAssetSnapshotSchema`，因此该字段不出现在这些 HTTP 响应里。回归锚点是 [`apps/backend/test/composition/public-projection.test.ts`](../../apps/backend/test/composition/public-projection.test.ts)——逐路由断言整份响应 JSON 不含该字段名。仓储内部的 Asset snapshot 仍携带它，属内部投影，不是公开泄露。这一条成立不代表其它未验证边界（真实生产部署、长时公网抓取、长时跨进程 recovery 等）已验证。
 
 ## 5. 当前非目标与未验证边界
 
@@ -181,14 +181,14 @@ Story 调用费用的已接受目标与 conformance 留在 [API Draft](../api/00
 
 ### 部署与端到端
 
-- **Docker 容器/Compose 实际启动：** Dockerfile/Compose 配置存在；本轮 `bun run test:docker` 因当前机器缺少 Docker CLI 未运行，配置检查不等于容器通过。
-- **browser/e2e：** 本轮 Playwright 浏览器流程和四个 Node 进程 E2E 已通过；它们不替代 Docker、真实来源或长时生产压力验收。
+- **Docker 容器/Compose 生产部署：** 最小 4-service Compose 构建、健康检查、共享卷与 RSS Run/Feed 验收已通过 `bun run test:docker` 实跑（见 [`docs/status/README.md`](../status/README.md)）；公网认证部署、升级回滚与长时生产运维仍未验证。
+- **browser/e2e：** Playwright 浏览器流程与 Node 进程 E2E 已覆盖当前本地核心链路（最新实跑数字见 [`docs/status/README.md`](../status/README.md)）；它们不替代真实生产部署、真实外部 LLM Provider 外呼或长时生产压力验收。
 
 ### 真实来源与完整产品范围
 
-- **真实 RSS：** fixture/controlled RSS 行为已通过；本轮未运行 `COSMOS_REAL_RSS_URL` 指向的真实外网采集。
+- **真实 RSS：** 单次真实公网 RSS 完整采集链路已通过验收，常规离线回归默认不执行 `COSMOS_REAL_RSS_URL` 外网采集；真实公网的**长时定时抓取**稳定性仍未验证。
 - **真实 Bilibili/OpenCLI：** 2026-09-04 Bilibili hot/feed real-source E2E 已通过（隔离栈实测，Run 成功且 `itemCount=20`；feed 在已验证登录态下运行）；限流、长期稳定性和跨环境登录态不能从该结果推断。
-- **完整 Ingest parity/产品全量范围：** 固定 Workflow 主链已接线；完整 parity、Source 删除、完整计划/诊断、全部未来 Knowledge/Research/Delivery 仍不能从规格索引推断。
+- **完整 Ingest parity/产品全量范围：** 固定 Workflow 主链与采集计划/诊断主干已接线；完整 parity 矩阵、跨来源自动聚类、KnowledgeSignal/Research Workflow、知识管理者（Agent Session / Web Chat / CLI / `nb-memory`）与 Delivery/推送仍不能从规格索引推断。
 
 ### Recovery、fencing 与进程生命周期
 
