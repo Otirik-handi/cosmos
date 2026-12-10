@@ -4,12 +4,18 @@ import { useState } from "react";
 import type {
     EvidenceRefContract,
     WorkspaceChecklistItem,
+    WorkspaceCustomState,
+    WorkspaceInteractionState,
     WorkspaceKind,
     WorkspaceRevisionDetail,
     WorkspaceRevisionSummary,
 } from "@cosmos/api-views";
 
 import { ContentBlockReader, DeepReadEvidence } from "@/features/story";
+import type {
+    CustomHtmlBridgeUiStatus,
+    CustomHtmlBridgeWriteResult,
+} from "@/features/workspaces/model/custom-html-sandbox-bridge";
 import {
     formatWorkspaceCostAmount,
     workspaceKindLabel,
@@ -34,6 +40,16 @@ export type WorkspaceReportViewProps = {
     evidenceApi: Parameters<typeof DeepReadEvidence>[0]["api"];
     onSelectRevision: (revision: number) => void;
     onSelectEvidence?: (evidence: EvidenceRefContract) => void;
+    interactionState?: WorkspaceInteractionState | null;
+    hasCustomState?: boolean;
+    onSaveCustomState?: (input: {
+        expectedRevision: number;
+        state: WorkspaceCustomState;
+    }) => Promise<CustomHtmlBridgeWriteResult>;
+    onResetCustomState?: () => Promise<boolean>;
+    resettingCustomState?: boolean;
+    bridgeUiStatus?: CustomHtmlBridgeUiStatus;
+    onBridgeRateLimited?: () => void;
 };
 
 function SectionLayout({
@@ -123,6 +139,13 @@ export function WorkspaceReportContent({
     checklist,
     onSelectRevision,
     onEvidence,
+    interactionState,
+    hasCustomState,
+    onSaveCustomState,
+    onResetCustomState,
+    resettingCustomState,
+    bridgeUiStatus,
+    onBridgeRateLimited,
 }: WorkspaceReportContentProps) {
     const doneCount = checklist?.filter((item) => item.done).length ?? 0;
 
@@ -228,9 +251,17 @@ export function WorkspaceReportContent({
 
                     {revision.renderMode === "custom_html" && revision.customPage ? (
                         <WorkspaceCustomHtmlView
+                            bridgeUiStatus={bridgeUiStatus}
                             customPage={revision.customPage}
+                            hasCustomState={hasCustomState}
+                            interactionState={interactionState}
                             key={revision.id}
+                            onBridgeRateLimited={onBridgeRateLimited}
                             onEvidence={onEvidence}
+                            onResetCustomState={onResetCustomState}
+                            onSaveCustomState={onSaveCustomState}
+                            readOnly={isHistoryRevision}
+                            resettingCustomState={resettingCustomState}
                             revision={revision}
                             showHeadline={false}
                         />

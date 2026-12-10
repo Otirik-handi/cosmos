@@ -264,12 +264,19 @@ export function WorkspaceDetailPage({ workspaceId }: { workspaceId: string }) {
                     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
                         <div className="min-w-0">
                             <WorkspaceReportView
+                                bridgeUiStatus={detail.bridgeUiStatus}
                                 checklist={detail.checklistDraft}
                                 evidenceApi={client}
+                                hasCustomState={detail.hasCustomState}
+                                interactionState={detail.committedInteraction}
                                 isHistoryRevision={detail.isHistoryRevision}
                                 kind={workspace.kind}
                                 loadingRevision={detail.loadingRevision}
+                                onBridgeRateLimited={() => detail.setBridgeUiStatus("rate_limited")}
+                                onResetCustomState={detail.resetCustomState}
+                                onSaveCustomState={detail.saveCustomState}
                                 onSelectRevision={(rev) => void detail.selectRevision(rev)}
+                                resettingCustomState={detail.resettingCustomState}
                                 revision={detail.displayedRevision}
                                 revisionError={detail.revisionError}
                                 revisions={workspace.revisions}

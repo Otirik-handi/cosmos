@@ -64,16 +64,22 @@ export function toWorkspaceInteractionState(
             revision: 0,
             notes: "",
             checklist: [],
+            customState: {},
             updatedAt: workspaceCreatedAt.toISOString(),
         });
     }
-    const parsed = JSON.parse(row.stateJson) as { notes?: unknown; checklist?: unknown };
+    const parsed = JSON.parse(row.stateJson) as {
+        notes?: unknown;
+        checklist?: unknown;
+        customState?: unknown;
+    };
     return workspaceInteractionStateSchema.parse({
         workspaceId,
         schemaVersion: 1,
         revision: row.revision,
         notes: typeof parsed.notes === "string" ? parsed.notes : "",
         checklist: Array.isArray(parsed.checklist) ? parsed.checklist : [],
+        customState: parsed.customState === undefined ? {} : parsed.customState,
         updatedAt: row.updatedAt.toISOString(),
     });
 }

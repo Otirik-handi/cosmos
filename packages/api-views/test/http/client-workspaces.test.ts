@@ -82,6 +82,7 @@ const interactionState = {
     revision: 2,
     notes: "用户笔记",
     checklist: [{ id: "c-1", text: "核对出处", done: true, updatedAt: now }],
+    customState: {},
     updatedAt: now,
 };
 

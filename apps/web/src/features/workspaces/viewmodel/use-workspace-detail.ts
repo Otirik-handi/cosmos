@@ -90,19 +90,38 @@ export function useWorkspaceDetail(workspaceId: string, api: WorkspaceDetailClie
     const [deleting, setDeleting] = useState(false);
 
     const mounted = useRef(true);
+    const unsavedRef = useRef(false);
+    const applyWorkspaceDataRef = useRef<((data: WorkspaceDetail, forceResetDrafts: boolean) => void) | null>(null);
 
     const handleInteractionSaved = useCallback((saved: WorkspaceInteractionState) => {
         setWorkspace((prev) => (prev ? { ...prev, interactionState: saved } : prev));
     }, []);
+
+    const reloadInteractionOnConflict = useCallback(async (): Promise<WorkspaceInteractionState | null> => {
+        try {
+            const data = await api.getWorkspace(workspaceId);
+            if (!mounted.current) return null;
+            if (unsavedRef.current) {
+                setWorkspace(data);
+            } else if (applyWorkspaceDataRef.current) {
+                applyWorkspaceDataRef.current(data, false);
+            } else {
+                setWorkspace(data);
+            }
+            return data.interactionState;
+        } catch {
+            return null;
+        }
+    }, [api, workspaceId]);
 
     const interaction = useWorkspaceInteraction({
         workspaceId,
         api,
         committed: workspace?.interactionState ?? null,
         onSaved: handleInteractionSaved,
+        onConflictReload: reloadInteractionOnConflict,
     });
     const { syncInteractionDraft, setInteractionMounted } = interaction;
-
     const metaDirty = useMemo(() => {
         if (!workspace) return false;
         return titleDraft !== workspace.title
@@ -117,7 +136,6 @@ export function useWorkspaceDetail(workspaceId: string, api: WorkspaceDetailClie
     }, [bindingsDraft, workspace]);
 
     const hasUnsavedChanges = metaDirty || bindingsDirty || interaction.interactionDirty;
-    const unsavedRef = useRef(hasUnsavedChanges);
     useEffect(() => {
         unsavedRef.current = hasUnsavedChanges;
     }, [hasUnsavedChanges]);
@@ -137,6 +155,10 @@ export function useWorkspaceDetail(workspaceId: string, api: WorkspaceDetailClie
             syncInteractionDraft(data.interactionState);
         }
     }, [syncInteractionDraft]);
+
+    useEffect(() => {
+        applyWorkspaceDataRef.current = applyWorkspaceData;
+    }, [applyWorkspaceData]);
 
     const reload = useCallback(async (forceResetDrafts = false): Promise<WorkspaceDetail | null> => {
         try {
@@ -514,6 +536,13 @@ export function useWorkspaceDetail(workspaceId: string, api: WorkspaceDetailClie
         removeChecklist: interaction.removeChecklist,
         updateNotes: interaction.updateNotes,
         saveInteractionState: interaction.saveInteractionState,
+        committedInteraction: workspace?.interactionState ?? null,
+        saveCustomState: interaction.saveCustomState,
+        resetCustomState: interaction.resetCustomState,
+        resettingCustomState: interaction.resettingCustomState,
+        bridgeUiStatus: interaction.bridgeUiStatus,
+        setBridgeUiStatus: interaction.setBridgeUiStatus,
+        hasCustomState: interaction.hasCustomState,
 
         generation: generationState.generation,
         generationActive: generationState.active,

@@ -334,6 +334,7 @@ type	WorkspaceBindingTargetType
 type	WorkspaceChecklistItem
 type	WorkspaceCommandAck
 type	WorkspaceCustomPage
+type	WorkspaceCustomState
 type	WorkspaceDetail
 type	WorkspaceFreshness
 type	WorkspaceGeneration
@@ -706,10 +707,12 @@ value	updateWorkspaceInteractionStateCommandSchema
 value	userDataExportSchema
 value	userDataExportTargetSchema
 value	userOrganizationAckSchema
+value	validateWorkspaceCustomState
 value	workspaceBindingTargetTypeSchema
 value	workspaceChecklistItemSchema
 value	workspaceCommandAckSchema
 value	workspaceCustomPageSchema
+value	workspaceCustomStateSchema
 value	workspaceDetailSchema
 value	workspaceFreshnessSchema
 value	workspaceGenerationRequestSchema

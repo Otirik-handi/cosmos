@@ -1,4 +1,5 @@
 import {
+    workspaceCustomStateSchema,
     workspaceCommandAckSchema,
     workspaceDetailSchema,
     workspaceInputProjectionSchema,
@@ -190,7 +191,7 @@ export class PrismaWorkspacesAdapter implements WorkspacesStorePort {
                     workspaceId: workspace.id,
                     schemaVersion: 1,
                     revision: 1,
-                    stateJson: JSON.stringify({ notes: "", checklist: [] }),
+                    stateJson: JSON.stringify({ notes: "", checklist: [], customState: {} }),
                 },
             });
             await appendDomainEventRaw(tx, {
@@ -323,11 +324,6 @@ export class PrismaWorkspacesAdapter implements WorkspacesStorePort {
         workspaceId: string,
         input: UpdateWorkspaceInteractionStateCommand,
     ): Promise<WorkspaceInteractionState> {
-        const stateJson = JSON.stringify({
-            notes: input.notes,
-            checklist: input.checklist,
-        });
-
         const saved = await this.prisma.$transaction(async (tx) => {
             const workspace = await tx.workspace.findFirst({
                 where: { id: workspaceId, deletedAt: null },
@@ -340,10 +336,17 @@ export class PrismaWorkspacesAdapter implements WorkspacesStorePort {
             const existing = await tx.workspaceInteractionState.findUnique({
                 where: { workspaceId },
             });
+            let resolvedCustomState = input.customState;
             if (!existing) {
                 if (input.expectedRevision !== 0) {
                     throw new WorkspaceRevisionConflictError(workspaceId);
                 }
+                resolvedCustomState = resolvedCustomState ?? {};
+                const stateJson = JSON.stringify({
+                    notes: input.notes,
+                    checklist: input.checklist,
+                    customState: resolvedCustomState,
+                });
                 try {
                     await tx.workspaceInteractionState.create({
                         data: {
@@ -360,6 +363,17 @@ export class PrismaWorkspacesAdapter implements WorkspacesStorePort {
                     throw error;
                 }
             } else {
+                if (resolvedCustomState === undefined) {
+                    const existingParsed = JSON.parse(existing.stateJson) as { customState?: unknown };
+                    resolvedCustomState = existingParsed.customState === undefined
+                        ? {}
+                        : workspaceCustomStateSchema.parse(existingParsed.customState);
+                }
+                const stateJson = JSON.stringify({
+                    notes: input.notes,
+                    checklist: input.checklist,
+                    customState: resolvedCustomState,
+                });
                 const updated = await tx.workspaceInteractionState.updateMany({
                     where: { workspaceId, revision: input.expectedRevision },
                     data: { revision: { increment: 1 }, stateJson },
@@ -378,16 +392,17 @@ export class PrismaWorkspacesAdapter implements WorkspacesStorePort {
                 aggregateId: workspaceId,
                 payload: { workspaceId, revision: row.revision },
             });
-            return row;
+            return { row, customState: resolvedCustomState };
         });
 
         return workspaceInteractionStateSchema.parse({
             workspaceId,
             schemaVersion: 1,
-            revision: saved.revision,
+            revision: saved.row.revision,
             notes: input.notes,
             checklist: input.checklist,
-            updatedAt: saved.updatedAt.toISOString(),
+            customState: saved.customState,
+            updatedAt: saved.row.updatedAt.toISOString(),
         });
     }
 

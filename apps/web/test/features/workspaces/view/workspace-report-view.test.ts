@@ -382,4 +382,81 @@ describe("WorkspaceReportView", () => {
         (triggers[0]?.props.onClick as () => void)();
         expect(onEvidence).toHaveBeenCalledWith(customRevision.customPage?.evidence[0]);
     });
+
+    it("renders read-only historical hint, reset button visibility, and bridge status accessibility roles", () => {
+        const customRevision = makeCustomHtmlRevision(3);
+        const srcDoc = buildCustomHtmlSrcDoc({
+            html: customRevision.customPage!.html,
+            token: "test_token_1234",
+        });
+        const onEvidence = vi.fn();
+        const onResetCustomState = vi.fn(async () => true);
+
+        // Read-only mode shows readOnlyHint and omits reset button
+        const readOnlyHtml = renderToStaticMarkup(
+            createElement(
+                Dialog,
+                {},
+                createElement(WorkspaceCustomHtmlContent, {
+                    revision: customRevision,
+                    customPage: customRevision.customPage!,
+                    srcDoc,
+                    height: CUSTOM_HTML_HEIGHT_DEFAULT,
+                    onEvidence,
+                    readOnly: true,
+                    hasCustomState: true,
+                    onResetCustomState,
+                }),
+            ),
+        );
+        expect(readOnlyHtml).toContain('sandbox="allow-scripts"');
+        expect(readOnlyHtml).toContain('referrerPolicy="no-referrer"');
+        expect(readOnlyHtml).toContain(messages.workspaces.customPage.readOnlyHint);
+        expect(readOnlyHtml).not.toContain(messages.workspaces.customPage.resetState);
+
+        // Editable mode with saved customState renders reset button and role="status" for saved
+        const savedHtml = renderToStaticMarkup(
+            createElement(
+                Dialog,
+                {},
+                createElement(WorkspaceCustomHtmlContent, {
+                    revision: customRevision,
+                    customPage: customRevision.customPage!,
+                    srcDoc,
+                    height: CUSTOM_HTML_HEIGHT_DEFAULT,
+                    onEvidence,
+                    readOnly: false,
+                    hasCustomState: true,
+                    onResetCustomState,
+                    bridgeUiStatus: "saved",
+                }),
+            ),
+        );
+        expect(savedHtml).toContain(messages.workspaces.customPage.isolatedHint);
+        expect(savedHtml).toContain(messages.workspaces.customPage.resetState);
+        expect(savedHtml).toContain('role="status"');
+        expect(savedHtml).toContain(messages.workspaces.customPage.bridgeStatus.saved);
+
+        // Alert status uses role="alert"
+        const rateLimitedHtml = renderToStaticMarkup(
+            createElement(
+                Dialog,
+                {},
+                createElement(WorkspaceCustomHtmlContent, {
+                    revision: customRevision,
+                    customPage: customRevision.customPage!,
+                    srcDoc,
+                    height: CUSTOM_HTML_HEIGHT_DEFAULT,
+                    onEvidence,
+                    readOnly: false,
+                    hasCustomState: false,
+                    onResetCustomState,
+                    bridgeUiStatus: "rate_limited",
+                }),
+            ),
+        );
+        expect(rateLimitedHtml).not.toContain(messages.workspaces.customPage.resetState);
+        expect(rateLimitedHtml).toContain('role="alert"');
+        expect(rateLimitedHtml).toContain(messages.workspaces.customPage.bridgeStatus.rate_limited);
+    });
 });

@@ -138,7 +138,21 @@ export const workspacesCopy = {
     customPage: {
         isolatedBadge: "隔离视图",
         summaryLabel: "页面概览",
-        isolatedHint: "该页面运行在独立隔离视图中，无法访问当前应用或外部网络。",
+        isolatedHint: "该页面运行在独立隔离视图中，无法访问当前应用或外部网络，仅可通过受限通道保存本页独立状态。",
+        readOnlyHint: "当前为历史版本，页面状态仅只读展示，不会保存更改。",
+        bridgeStatus: {
+            saving: "正在保存页面状态…",
+            saved: "页面状态已保存",
+            reset: "页面状态已重置",
+            rate_limited: "页面写入过于频繁，已暂时限流。",
+            conflict: "页面状态版本已更新，请重试。",
+            save_failed: "页面状态保存失败，请重试。",
+        },
+        resetState: "重置页面状态",
+        resettingState: "正在重置…",
+        resetDialogTitle: "确认重置页面状态",
+        resetDialogDescription: "将清空该自定义页面保存的独立交互进度，不会影响右侧的跟踪清单、个人笔记或已生成版本。",
+        resetDialogConfirm: "确认重置",
     },
 
     bindings: {

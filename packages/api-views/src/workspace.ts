@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { JsonValue } from "./action.js";
 import { triggerIntervalSchema } from "./base.js";
 import { agentInvocationOutputSchema, agentInvocationUsageSchema } from "./agent.js";
 import { evidenceRefSchema } from "./content-representation.js";
@@ -22,6 +23,9 @@ export const workspaceLimits = {
     maxCustomHtmlBytes: 256 * 1024,
     maxCustomSummaryLength: 600,
     maxCustomEvidence: 30,
+    maxCustomStateBytes: 64 * 1024,
+    maxCustomStateDepth: 6,
+    maxCustomStateKeys: 200,
     minRefreshIntervalMs: 1_000,
     maxRefreshIntervalMs: 31 * 24 * 60 * 60 * 1_000,
     defaultRefreshIntervalMs: 24 * 60 * 60 * 1_000,
@@ -141,12 +145,108 @@ export const workspaceChecklistItemSchema = z.object({
 }).strict();
 export type WorkspaceChecklistItem = z.infer<typeof workspaceChecklistItemSchema>;
 
+const FORBIDDEN_CUSTOM_STATE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+export type WorkspaceCustomState = Record<string, JsonValue>;
+
+function isPlainJsonObject(value: unknown): value is Record<string, unknown> {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        return false;
+    }
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === Object.prototype || prototype === null;
+}
+
+export function validateWorkspaceCustomState(
+    value: unknown,
+): { ok: true; value: WorkspaceCustomState } | { ok: false; message: string } {
+    if (!isPlainJsonObject(value)) {
+        return { ok: false, message: "customState must be a plain JSON object." };
+    }
+
+    let totalKeys = 0;
+
+    const walk = (node: unknown, depth: number): string | null => {
+        if (depth > workspaceLimits.maxCustomStateDepth) {
+            return `customState exceeds maximum nesting depth of ${workspaceLimits.maxCustomStateDepth}.`;
+        }
+        if (node === null || typeof node === "boolean" || typeof node === "string") {
+            return null;
+        }
+        if (typeof node === "number") {
+            return Number.isFinite(node) ? null : "customState must contain only JSON-safe values.";
+        }
+        if (Array.isArray(node)) {
+            for (let index = 0; index < node.length; index += 1) {
+                if (!(index in node)) {
+                    return "Sparse arrays are not allowed in customState.";
+                }
+                const error = walk(node[index], depth + 1);
+                if (error !== null) {
+                    return error;
+                }
+            }
+            return null;
+        }
+        if (!isPlainJsonObject(node)) {
+            return "customState must contain only JSON-safe values.";
+        }
+        if (Object.getOwnPropertySymbols(node).length > 0) {
+            return "customState must contain only JSON-safe values.";
+        }
+        for (const key of Object.getOwnPropertyNames(node)) {
+            if (FORBIDDEN_CUSTOM_STATE_KEYS.has(key)) {
+                return "Forbidden property key in customState.";
+            }
+            if (!Object.prototype.propertyIsEnumerable.call(node, key)) {
+                return "Non-enumerable properties are not allowed in customState.";
+            }
+            totalKeys += 1;
+            if (totalKeys > workspaceLimits.maxCustomStateKeys) {
+                return `customState exceeds maximum of ${workspaceLimits.maxCustomStateKeys} keys.`;
+            }
+            const error = walk(node[key], depth + 1);
+            if (error !== null) {
+                return error;
+            }
+        }
+        return null;
+    };
+
+    const validationError = walk(value, 0);
+    if (validationError !== null) {
+        return { ok: false, message: validationError };
+    }
+
+    const serialized = JSON.stringify(value);
+    if (serialized === undefined) {
+        return { ok: false, message: "customState must contain only JSON-safe values." };
+    }
+    if (new TextEncoder().encode(serialized).byteLength > workspaceLimits.maxCustomStateBytes) {
+        return {
+            ok: false,
+            message: `customState exceeds maximum size of ${workspaceLimits.maxCustomStateBytes} bytes.`,
+        };
+    }
+
+    return { ok: true, value: value as WorkspaceCustomState };
+}
+
+export const workspaceCustomStateSchema: z.ZodType<WorkspaceCustomState> = z.custom<WorkspaceCustomState>(
+    (value): value is WorkspaceCustomState => validateWorkspaceCustomState(value).ok,
+    {
+        message:
+            "customState must be a plain JSON object (max depth 6, max 200 keys, max 65536 UTF-8 bytes, no prototype keys).",
+    },
+);
+
 export const workspaceInteractionStateSchema = z.object({
     workspaceId: idSchema,
     schemaVersion: z.literal(1),
     revision: nonNegativeIntSchema,
     notes: z.string().max(workspaceLimits.maxNotesLength),
     checklist: z.array(workspaceChecklistItemSchema).max(workspaceLimits.maxChecklistItems),
+    customState: workspaceCustomStateSchema.default({}),
     updatedAt: isoDateSchema,
 }).strict();
 export type WorkspaceInteractionState = z.infer<typeof workspaceInteractionStateSchema>;
@@ -155,6 +255,7 @@ export const updateWorkspaceInteractionStateCommandSchema = z.object({
     expectedRevision: nonNegativeIntSchema,
     notes: z.string().max(workspaceLimits.maxNotesLength),
     checklist: z.array(workspaceChecklistItemSchema).max(workspaceLimits.maxChecklistItems),
+    customState: workspaceCustomStateSchema.optional(),
 }).strict().superRefine((value, context) => {
     const seen = new Set<string>();
     for (const item of value.checklist) {

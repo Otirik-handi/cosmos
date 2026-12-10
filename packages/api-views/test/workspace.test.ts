@@ -6,6 +6,7 @@ import {
     replaceWorkspaceBindingsCommandSchema,
     updateWorkspaceCommandSchema,
     updateWorkspaceInteractionStateCommandSchema,
+    validateWorkspaceCustomState,
     workspaceCommandAckSchema,
     workspaceDetailSchema,
     workspaceGenerationRequestSchema,
@@ -18,6 +19,7 @@ import {
     workspaceRefreshPolicySchema,
     workspaceRequestHashInputSchema,
     workspaceCustomPageSchema,
+    workspaceCustomStateSchema,
     workspaceRenderModeSchema,
     workspaceRevisionDetailSchema,
     workspaceRevisionSummarySchema,
@@ -444,5 +446,100 @@ describe("workspace strict public contracts", () => {
             html: "a".repeat(workspaceLimits.maxCustomHtmlBytes + 1),
             byteSize: workspaceLimits.maxCustomHtmlBytes + 1,
         }).success).toBe(false);
+    });
+
+    it("validates workspaceCustomState bounds, prototype keys, legacy defaults, and optional update command", () => {
+        expect(workspaceLimits.maxCustomStateBytes).toBe(64 * 1024);
+        expect(workspaceLimits.maxCustomStateDepth).toBe(6);
+        expect(workspaceLimits.maxCustomStateKeys).toBe(200);
+
+        // Legacy interaction state without customState defaults to {}
+        expect(workspaceInteractionStateSchema.parse(makeInteractionState()).customState).toEqual({});
+
+        // updateWorkspaceInteractionStateCommandSchema treats customState as optional
+        const withoutCustom = updateWorkspaceInteractionStateCommandSchema.parse({
+            expectedRevision: 1,
+            notes: "n",
+            checklist: [],
+        });
+        expect(withoutCustom.customState).toBeUndefined();
+
+        const withCustom = updateWorkspaceInteractionStateCommandSchema.parse({
+            expectedRevision: 1,
+            notes: "n",
+            checklist: [],
+            customState: { score: 10, flags: [true, false, null], meta: { label: "ok" } },
+        });
+        expect(withCustom.customState).toEqual({ score: 10, flags: [true, false, null], meta: { label: "ok" } });
+
+        // Reject non-plain root values
+        for (const invalidRoot of [[], "str", 42, true, null, undefined]) {
+            expect(validateWorkspaceCustomState(invalidRoot).ok).toBe(false);
+            expect(workspaceCustomStateSchema.safeParse(invalidRoot).success).toBe(false);
+        }
+
+        // Reject prototype-polluting keys (including JSON.parse __proto__)
+        expect(validateWorkspaceCustomState(JSON.parse('{"__proto__":{"polluted":true}}'))).toMatchObject({
+            ok: false,
+            message: "Forbidden property key in customState.",
+        });
+        expect(validateWorkspaceCustomState({ constructor: { x: 1 } }).ok).toBe(false);
+        expect(validateWorkspaceCustomState({ nested: { prototype: {} } }).ok).toBe(false);
+
+        // Reject non-finite numbers and sparse arrays
+        expect(validateWorkspaceCustomState({ x: Number.NaN }).ok).toBe(false);
+        expect(validateWorkspaceCustomState({ x: Number.POSITIVE_INFINITY }).ok).toBe(false);
+        expect(validateWorkspaceCustomState({ x: Number.NEGATIVE_INFINITY }).ok).toBe(false);
+        const sparse: unknown[] = [];
+        sparse[2] = "v";
+        expect(validateWorkspaceCustomState({ arr: sparse })).toMatchObject({
+            ok: false,
+            message: "Sparse arrays are not allowed in customState.",
+        });
+
+        // Reject non-JSON types, symbol keys, and non-enumerable properties
+        expect(validateWorkspaceCustomState({ d: new Date() }).ok).toBe(false);
+        expect(validateWorkspaceCustomState({ u: undefined }).ok).toBe(false);
+        expect(validateWorkspaceCustomState({ [Symbol("s")]: 1 }).ok).toBe(false);
+        const nonEnum = {};
+        Object.defineProperty(nonEnum, "hidden", { value: 1, enumerable: false });
+        expect(validateWorkspaceCustomState(nonEnum).ok).toBe(false);
+
+        // Depth boundary: 6 accepted, 7 rejected
+        const makeNested = (depth: number): Record<string, unknown> => {
+            let current: unknown = 1;
+            for (let i = 0; i < depth; i += 1) {
+                current = { a: current };
+            }
+            return current as Record<string, unknown>;
+        };
+        expect(validateWorkspaceCustomState(makeNested(6)).ok).toBe(true);
+        expect(validateWorkspaceCustomState(makeNested(7))).toMatchObject({
+            ok: false,
+            message: "customState exceeds maximum nesting depth of 6.",
+        });
+
+        // Recursive key count boundary: 200 accepted, 201 rejected
+        const nested200: Record<string, unknown> = {};
+        for (let i = 0; i < 100; i += 1) {
+            nested200[`g${i}`] = { v: i };
+        }
+        expect(validateWorkspaceCustomState(nested200).ok).toBe(true);
+        const nested201 = { ...nested200, extra: 1 };
+        expect(validateWorkspaceCustomState(nested201)).toMatchObject({
+            ok: false,
+            message: "customState exceeds maximum of 200 keys.",
+        });
+
+        // UTF-8 byte boundary: 65536 accepted, 65537 rejected
+        const exact64KiB = { s: "a".repeat(workspaceLimits.maxCustomStateBytes - 8) };
+        expect(new TextEncoder().encode(JSON.stringify(exact64KiB)).byteLength).toBe(65536);
+        expect(validateWorkspaceCustomState(exact64KiB).ok).toBe(true);
+        const over64KiB = { s: "a".repeat(workspaceLimits.maxCustomStateBytes - 7) };
+        expect(new TextEncoder().encode(JSON.stringify(over64KiB)).byteLength).toBe(65537);
+        expect(validateWorkspaceCustomState(over64KiB)).toMatchObject({
+            ok: false,
+            message: "customState exceeds maximum size of 65536 bytes.",
+        });
     });
 });

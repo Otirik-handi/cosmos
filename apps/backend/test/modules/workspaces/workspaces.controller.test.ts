@@ -42,6 +42,7 @@ function makeDetail(id = "ws-1") {
             revision: 1,
             notes: "",
             checklist: [],
+            customState: {},
             updatedAt: now,
         },
     };

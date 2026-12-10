@@ -406,4 +406,90 @@ describe("PrismaWorkspacesAdapter", () => {
             expect(detail.currentRevision?.customPage).toEqual(customInput.customPage);
         });
     });
+
+    it("persists, preserves, resets, and upgrades customState independently across host saves and new revisions", async () => {
+        await harness.database(async ({ prisma, adapter, synthesis }) => {
+            await seedStoryWithRevision(prisma, { storyId: "story-1", revisionId: "story-rev-1", title: "Alpha" });
+            const workspace = await adapter.createWorkspace({
+                title: "Custom Bridge Workspace",
+                kind: "custom",
+                bindings: [{ targetType: "story", targetId: "story-1", isPrimaryAnchor: true }],
+            });
+            expect(workspace.interactionState.customState).toEqual({});
+
+            const now = new Date().toISOString();
+            const withCustom = await adapter.updateInteractionState(workspace.id, {
+                expectedRevision: 1,
+                notes: "host note",
+                checklist: [{ id: "c-1", text: "item", done: false, updatedAt: now }],
+                customState: { score: 20, step: "review" },
+            });
+            expect(withCustom.revision).toBe(2);
+            expect(withCustom.customState).toEqual({ score: 20, step: "review" });
+            expect((await adapter.getWorkspace(workspace.id)).interactionState.customState).toEqual({
+                score: 20,
+                step: "review",
+            });
+
+            // Host sidebar update omitting customState preserves persisted customState
+            const afterHostSave = await adapter.updateInteractionState(workspace.id, {
+                expectedRevision: 2,
+                notes: "updated host note",
+                checklist: [{ id: "c-1", text: "item", done: true, updatedAt: now }],
+            });
+            expect(afterHostSave.revision).toBe(3);
+            expect(afterHostSave.notes).toBe("updated host note");
+            expect(afterHostSave.customState).toEqual({ score: 20, step: "review" });
+
+            // Stale expectedRevision fails with conflict
+            await expect(
+                adapter.updateInteractionState(workspace.id, {
+                    expectedRevision: 2,
+                    notes: "stale",
+                    checklist: [],
+                    customState: { score: 99 },
+                }),
+            ).rejects.toMatchObject({ code: "conflict" });
+
+            // Publishing a new revision keeps customState intact
+            const enqueued = await synthesis.enqueueWorkspaceSynthesis(
+                enqueueInput(workspace.id, "bridge-rev-1", undefined, "custom"),
+            );
+            const fence = await createLeaseFence(prisma, enqueued.run.runId);
+            await synthesis.publishWorkspaceRevision(customPublishInput(fence));
+            expect((await adapter.getWorkspace(workspace.id)).interactionState.customState).toEqual({
+                score: 20,
+                step: "review",
+            });
+
+            // Explicit customState: {} resets customState while preserving notes & checklist
+            const afterReset = await adapter.updateInteractionState(workspace.id, {
+                expectedRevision: 3,
+                notes: "updated host note",
+                checklist: [{ id: "c-1", text: "item", done: true, updatedAt: now }],
+                customState: {},
+            });
+            expect(afterReset.revision).toBe(4);
+            expect(afterReset.notes).toBe("updated host note");
+            expect(afterReset.checklist).toHaveLength(1);
+            expect(afterReset.customState).toEqual({});
+
+            // Legacy SQLite row without customState key reads back as {} and updates cleanly
+            await prisma.workspaceInteractionState.update({
+                where: { workspaceId: workspace.id },
+                data: { stateJson: JSON.stringify({ notes: "legacy", checklist: [] }) },
+            });
+            const legacyDetail = await adapter.getWorkspace(workspace.id);
+            expect(legacyDetail.interactionState.notes).toBe("legacy");
+            expect(legacyDetail.interactionState.customState).toEqual({});
+
+            const upgraded = await adapter.updateInteractionState(workspace.id, {
+                expectedRevision: 4,
+                notes: "legacy-updated",
+                checklist: [],
+            });
+            expect(upgraded.revision).toBe(5);
+            expect(upgraded.customState).toEqual({});
+        });
+    });
 });

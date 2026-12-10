@@ -1,3 +1,11 @@
+import {
+    buildCustomHtmlBridgeScriptBody,
+    isPlainRecord,
+    isValidCustomHtmlSandboxToken,
+} from "./custom-html-sandbox-bridge";
+
+export { isValidCustomHtmlSandboxToken };
+
 export const CUSTOM_HTML_SANDBOX_CSP =
     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
 
@@ -8,16 +16,12 @@ export const CUSTOM_HTML_HEIGHT_MESSAGE_TYPE = "cosmos:custom-height";
 
 export type CustomHtmlAppearance = "light" | "dark";
 
-const SANDBOX_TOKEN_PATTERN = /^[a-zA-Z0-9_-]{8,64}$/;
 const DOCTYPE_TAG_REGEX = /<!doctype\b[^>]*>/gi;
 const HEAD_SECTION_REGEX = /<head\b[^>]*>([\s\S]*?)<\/head>/gi;
 const BODY_SECTION_REGEX = /<body\b[^>]*>([\s\S]*)<\/body>/i;
 const STYLE_OR_SCRIPT_TAG_REGEX = /<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi;
 const OUTER_SHELL_TAG_REGEX = /<(script|style)\b[^>]*>[\s\S]*?<\/\1>|<\/?(?:html|head|body)\b[^>]*>|<(?:meta|base)\b[^>]*>/gi;
 
-export function isValidCustomHtmlSandboxToken(token: string): boolean {
-    return SANDBOX_TOKEN_PATTERN.test(token);
-}
 
 function buildThemeStyleCss(appearance: CustomHtmlAppearance): string {
     const isDark = appearance === "dark";
@@ -53,10 +57,12 @@ function buildThemeStyleCss(appearance: CustomHtmlAppearance): string {
     ].join("\n");
 }
 
-function buildHeightReportScript(token: string): string {
+function buildSandboxRuntimeScript(token: string): string {
     const serializedType = JSON.stringify(CUSTOM_HTML_HEIGHT_MESSAGE_TYPE).replace(/</g, "\\u003c");
     const serializedToken = JSON.stringify(token).replace(/</g, "\\u003c");
-    return `(function(){var T=${serializedType},K=${serializedToken},MIN=${CUSTOM_HTML_HEIGHT_MIN},MAX=${CUSTOM_HTML_HEIGHT_MAX},prev=0;function report(){var b=document.body,d=document.documentElement;var raw=b?Math.max(b.scrollHeight,b.offsetHeight,Math.ceil(b.getBoundingClientRect().height)):(d?d.scrollHeight:0);if(!Number.isFinite(raw)||raw<=0)return;var h=Math.min(MAX,Math.max(MIN,Math.ceil(raw)));if(h===prev)return;prev=h;try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:T,token:K,height:h},"*");}}catch(_e){}}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",report,{once:true});}else{report();}window.addEventListener("load",report);if(typeof ResizeObserver==="function"){var ro=new ResizeObserver(report);if(document.body)ro.observe(document.body);}})();`;
+    const bridgeBody = buildCustomHtmlBridgeScriptBody(token);
+    const heightBody = `var T=${serializedType},K=${serializedToken},MIN=${CUSTOM_HTML_HEIGHT_MIN},MAX=${CUSTOM_HTML_HEIGHT_MAX},prev=0;function report(){var b=document.body,d=document.documentElement;var raw=b?Math.max(b.scrollHeight,b.offsetHeight,Math.ceil(b.getBoundingClientRect().height)):(d?d.scrollHeight:0);if(!Number.isFinite(raw)||raw<=0)return;var h=Math.min(MAX,Math.max(MIN,Math.ceil(raw)));if(h===prev)return;prev=h;try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:T,token:K,height:h},"*");}}catch(_e){}}function startHeightReporting(){report();if(typeof ResizeObserver==="function"&&document.body){var ro=new ResizeObserver(report);ro.observe(document.body);}}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",startHeightReporting,{once:true});}else{startHeightReporting();}window.addEventListener("load",report);`;
+    return `(function(){${bridgeBody}${heightBody}})();`;
 }
 
 function extractHeadAndBody(rawHtml: string): { headNodes: string; bodyNodes: string } {
@@ -104,7 +110,7 @@ export function buildCustomHtmlSrcDoc({
     const resolvedAppearance: CustomHtmlAppearance = appearance === "dark" ? "dark" : "light";
     const { headNodes, bodyNodes } = extractHeadAndBody(html);
     const themeCss = buildThemeStyleCss(resolvedAppearance);
-    const heightScript = buildHeightReportScript(token);
+    const runtimeScript = buildSandboxRuntimeScript(token);
 
     return [
         "<!doctype html>",
@@ -114,11 +120,11 @@ export function buildCustomHtmlSrcDoc({
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         `<style>${themeCss}</style>`,
+        `<script>${runtimeScript}</script>`,
         headNodes,
         "</head>",
         "<body>",
         bodyNodes,
-        `<script>${heightScript}</script>`,
         "</body>",
         "</html>",
     ]
@@ -126,13 +132,6 @@ export function buildCustomHtmlSrcDoc({
         .join("\n");
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
-        return false;
-    }
-    const proto = Object.getPrototypeOf(value);
-    return proto === Object.prototype || proto === null;
-}
 
 export function parseCustomHtmlHeightMessage(
     event: { origin: string; data: unknown; source: unknown },
@@ -148,7 +147,7 @@ export function parseCustomHtmlHeightMessage(
     if (!isValidCustomHtmlSandboxToken(expectedToken)) {
         return null;
     }
-    if (!isPlainObject(event.data)) {
+    if (!isPlainRecord(event.data)) {
         return null;
     }
     if (event.data.type !== CUSTOM_HTML_HEIGHT_MESSAGE_TYPE) {

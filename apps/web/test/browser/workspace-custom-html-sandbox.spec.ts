@@ -9,7 +9,7 @@ import {
 import { ingestFeed, openStory, expandEditSurface, waitForStoryIds } from "../support/story-flow";
 
 test("custom HTML workspace renders in isolated sandbox, blocks host/network escape, preserves previous version on malicious output, and renders card-only on board", async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const unexpectedErrors: string[] = [];
     const outboundSandboxRequests: string[] = [];
 
@@ -189,17 +189,108 @@ test("custom HTML workspace renders in isolated sandbox, blocks host/network esc
         await expect(evidenceDialog).toBeVisible();
         await evidenceDialog.getByRole("button", { name: "关闭来源证据", exact: true }).click();
 
-        // 4. Switch to malicious model, regenerate, verify rejection preserves rev 1 custom HTML and host interaction state.
+        // 3b. Bridge v2 write-back, draft isolation, reload persistence, and conflict/invalid guards.
+        await expect(frame.locator("#bridge-status")).toHaveText("ready", { timeout: 15_000 });
+        await expect(frame.locator("#bridge-score")).toHaveText("0");
+        await expect(frame.locator("#bridge-readonly")).toHaveText("false");
+
+        await frame.locator("#bridge-save-btn").click();
+        await expect(frame.locator("#bridge-score")).toHaveText("10", { timeout: 15_000 });
+        await expect(page.getByText("页面状态已保存", { exact: true })).toBeVisible();
+        await expect(interactionSection.getByLabel("个人笔记")).toHaveValue(hostNote);
+        await expect(interactionSection.getByText(hostTask)).toBeVisible();
+
+        // Typing unsaved draft text into host notes must not be clobbered or prematurely submitted by bridge save.
+        const updatedHostNote = `${hostNote} draft`;
+        await interactionSection.getByLabel("个人笔记").fill(updatedHostNote);
+        await frame.locator("#bridge-save-btn").click();
+        await expect(frame.locator("#bridge-score")).toHaveText("20", { timeout: 15_000 });
+        await expect(interactionSection.getByLabel("个人笔记")).toHaveValue(updatedHostNote);
+
+        const saveUpdatedNotesPromise = page.waitForResponse((response) =>
+            response.url().includes(`/api/v1/workspaces/${encodeURIComponent(workspaceId!)}/interaction-state`)
+            && response.request().method() === "PUT");
+        await interactionSection.getByRole("button", { name: "保存进度与笔记", exact: true }).click();
+        expect((await saveUpdatedNotesPromise).status()).toBe(200);
+        await expect(frame.locator("#bridge-score")).toHaveText("20");
+
+        // Reload restores both bridge customState and host interaction state.
+        await page.reload();
+        await expect(iframe).toBeVisible({ timeout: 30_000 });
+        await expect(frame.locator("#bridge-status")).toHaveText("ready", { timeout: 15_000 });
+        await expect(frame.locator("#bridge-score")).toHaveText("20");
+        await expect(interactionSection.getByLabel("个人笔记")).toHaveValue(updatedHostNote);
+        await expect(interactionSection.getByText(hostTask)).toBeVisible();
+
+        // Stale revision and prototype-polluting payload fail closed and preserve score 20.
+        await frame.locator("#bridge-stale-btn").click();
+        await expect(frame.locator("#bridge-error")).toHaveText("conflict");
+        await frame.locator("#bridge-invalid-btn").click();
+        await expect(frame.locator("#bridge-error")).toHaveText("invalid_state");
+        await expect(frame.locator("#bridge-score")).toHaveText("20");
+
+        // 4. Switch to malicious model, regenerate, verify rejection preserves rev 1, customState score 20, and host interaction state.
         expect((await page.request.put("/api/v1/system/config", { data: { defaultModelId: maliciousModel.id } })).status()).toBe(200);
         await page.getByRole("button", { name: "重新生成", exact: true }).click();
         await expect(page.getByText("模型返回的结果无法使用，请尝试更换模型后重新生成。")).toBeVisible({ timeout: 30_000 });
 
         await expect(iframe).toBeVisible();
         await expect(frame.locator("#fact-text")).toBeVisible();
-        await expect(interactionSection.getByLabel("个人笔记")).toHaveValue(hostNote);
+        await expect(frame.locator("#bridge-score")).toHaveText("20");
+        await expect(interactionSection.getByLabel("个人笔记")).toHaveValue(updatedHostNote);
         await expect(interactionSection.getByText(hostTask)).toBeVisible();
 
-        // 5. Add workspace-list block on default board and confirm card-only rendering (0 iframes on home board).
+        // 4b. Valid regeneration to rev 2 preserves score 20; historical rev 1 enforces read-only with 0 PUTs; host reset clears customState only; flood triggers rate_limited.
+        expect((await page.request.put("/api/v1/system/config", { data: { defaultModelId: workingModel.id } })).status()).toBe(200);
+        await page.getByRole("button", { name: "重新生成", exact: true }).click();
+        await expect(page.locator('article[data-workspace-revision="2"]')).toBeVisible({ timeout: 30_000 });
+        await expect(frame.locator("#bridge-status")).toHaveText("ready", { timeout: 15_000 });
+        await expect(frame.locator("#bridge-score")).toHaveText("20");
+        await expect(frame.locator("#bridge-readonly")).toHaveText("false");
+
+        const versionSelect = page.getByLabel("报告版本", { exact: true });
+        await versionSelect.selectOption("1");
+        await expect(page.locator('article[data-workspace-revision="1"]')).toBeVisible({ timeout: 15_000 });
+        await expect(frame.locator("#bridge-status")).toHaveText("ready", { timeout: 15_000 });
+        await expect(frame.locator("#bridge-readonly")).toHaveText("true");
+        await expect(page.getByText("当前为历史版本，页面状态仅只读展示，不会保存更改。", { exact: true })).toBeVisible();
+
+        let readOnlyPutCount = 0;
+        const onRequestTrackReadOnly = (request: { url: () => string; method: () => string }) => {
+            if (
+                request.url().includes(`/api/v1/workspaces/${encodeURIComponent(workspaceId!)}/interaction-state`)
+                && request.method() === "PUT"
+            ) {
+                readOnlyPutCount += 1;
+            }
+        };
+        page.on("request", onRequestTrackReadOnly);
+        await frame.locator("#bridge-save-btn").click();
+        await expect(frame.locator("#bridge-error")).toHaveText("read_only");
+        page.off("request", onRequestTrackReadOnly);
+        expect(readOnlyPutCount).toBe(0);
+
+        await versionSelect.selectOption("2");
+        await expect(page.locator('article[data-workspace-revision="2"]')).toBeVisible({ timeout: 15_000 });
+        await expect(frame.locator("#bridge-status")).toHaveText("ready", { timeout: 15_000 });
+        await expect(frame.locator("#bridge-readonly")).toHaveText("false");
+        await expect(frame.locator("#bridge-score")).toHaveText("20");
+
+        await page.getByRole("button", { name: "重置页面状态", exact: true }).click();
+        const resetDialog = page.getByRole("alertdialog");
+        await expect(resetDialog).toBeVisible();
+        await resetDialog.getByRole("button", { name: "确认重置", exact: true }).click();
+        await expect(frame.locator("#bridge-score")).toHaveText("0", { timeout: 15_000 });
+        await expect(frame.locator("#bridge-status")).toHaveText("synced");
+        await expect(page.getByText("页面状态已重置", { exact: true })).toBeVisible();
+        await expect(interactionSection.getByLabel("个人笔记")).toHaveValue(updatedHostNote);
+        await expect(interactionSection.getByText(hostTask)).toBeVisible();
+
+        await frame.locator("#bridge-flood-btn").click();
+        await expect(frame.locator("#bridge-error")).toHaveText("rate_limited", { timeout: 15_000 });
+        expect(outboundSandboxRequests).toEqual([]);
+        expect(unexpectedErrors).toEqual([]);
+
         await page.goto("/");
         await page.getByRole("button", { name: "编辑看板", exact: true }).click();
         const blockTypeSelect = page.getByLabel("新增区块类型").first();

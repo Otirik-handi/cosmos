@@ -10,6 +10,12 @@ import {
     isValidCustomHtmlSandboxToken,
     parseCustomHtmlHeightMessage,
 } from "@/features/workspaces/model/custom-html-sandbox";
+import {
+    CUSTOM_HTML_BRIDGE_GET_STATE_TYPE,
+    CUSTOM_HTML_BRIDGE_SET_STATE_TYPE,
+    createBridgeWriteRateLimiter,
+    parseCustomHtmlBridgeRequest,
+} from "@/features/workspaces/model/custom-html-sandbox-bridge";
 
 const VALID_TOKEN = "token_12345678-abcd";
 
@@ -266,5 +272,206 @@ describe("custom-html-sandbox", () => {
                 ),
             ).toBeNull();
         }
+    });
+
+    it("injects window.cosmosBridge runtime script before author head and body scripts", () => {
+        const doc = buildCustomHtmlSrcDoc({
+            html: '<!doctype html><html><head><script>window.__headRan = typeof window.cosmosBridge;</script></head><body><script>window.__bodyRan = true;</script></body></html>',
+            token: VALID_TOKEN,
+        });
+
+        const headMatch = doc.match(/<head>([\s\S]*?)<\/head>/i);
+        expect(headMatch).not.toBeNull();
+        const headInner = headMatch?.[1]?.trim() ?? "";
+        expect(
+            headInner.startsWith(
+                `<meta http-equiv="Content-Security-Policy" content="${CUSTOM_HTML_SANDBOX_CSP}">`,
+            ),
+        ).toBe(true);
+
+        const bridgePos = doc.indexOf('Object.defineProperty(window,"cosmosBridge"');
+        const headScriptPos = doc.indexOf("window.__headRan");
+        const bodyScriptPos = doc.indexOf("window.__bodyRan");
+        expect(bridgePos).toBeGreaterThan(-1);
+        expect(bridgePos).toBeLessThan(headScriptPos);
+        expect(headScriptPos).toBeLessThan(bodyScriptPos);
+    });
+
+    it("validates bridge requests strictly and enforces rate-limiter window bounds", () => {
+        const frameWindow = { id: "iframe-window" };
+        const otherWindow = { id: "other-window" };
+
+        // Valid get-state
+        expect(
+            parseCustomHtmlBridgeRequest(
+                {
+                    origin: "null",
+                    source: frameWindow,
+                    data: {
+                        type: CUSTOM_HTML_BRIDGE_GET_STATE_TYPE,
+                        token: VALID_TOKEN,
+                        requestId: "r1",
+                    },
+                },
+                frameWindow,
+                VALID_TOKEN,
+            ),
+        ).toEqual({ kind: "get_state", requestId: "r1" });
+
+        // Valid set-state
+        expect(
+            parseCustomHtmlBridgeRequest(
+                {
+                    origin: "null",
+                    source: frameWindow,
+                    data: {
+                        type: CUSTOM_HTML_BRIDGE_SET_STATE_TYPE,
+                        token: VALID_TOKEN,
+                        requestId: "r2",
+                        expectedRevision: 3,
+                        state: { score: 10 },
+                    },
+                },
+                frameWindow,
+                VALID_TOKEN,
+            ),
+        ).toEqual({
+            kind: "set_state",
+            requestId: "r2",
+            expectedRevision: 3,
+            state: { score: 10 },
+        });
+
+        // Reject untrusted origin/source/token/requestId
+        expect(
+            parseCustomHtmlBridgeRequest(
+                {
+                    origin: "https://example.com",
+                    source: frameWindow,
+                    data: { type: CUSTOM_HTML_BRIDGE_GET_STATE_TYPE, token: VALID_TOKEN, requestId: "r1" },
+                },
+                frameWindow,
+                VALID_TOKEN,
+            ),
+        ).toBeNull();
+        expect(
+            parseCustomHtmlBridgeRequest(
+                {
+                    origin: "null",
+                    source: otherWindow,
+                    data: { type: CUSTOM_HTML_BRIDGE_GET_STATE_TYPE, token: VALID_TOKEN, requestId: "r1" },
+                },
+                frameWindow,
+                VALID_TOKEN,
+            ),
+        ).toBeNull();
+        expect(
+            parseCustomHtmlBridgeRequest(
+                {
+                    origin: "null",
+                    source: frameWindow,
+                    data: { type: CUSTOM_HTML_BRIDGE_GET_STATE_TYPE, token: "wrong_token", requestId: "r1" },
+                },
+                frameWindow,
+                VALID_TOKEN,
+            ),
+        ).toBeNull();
+        expect(
+            parseCustomHtmlBridgeRequest(
+                {
+                    origin: "null",
+                    source: frameWindow,
+                    data: { type: CUSTOM_HTML_BRIDGE_GET_STATE_TYPE, token: VALID_TOKEN, requestId: "bad id!" },
+                },
+                frameWindow,
+                VALID_TOKEN,
+            ),
+        ).toBeNull();
+
+        // Invalid set-state payloads return invalid_set_state with requestId
+        expect(
+            parseCustomHtmlBridgeRequest(
+                {
+                    origin: "null",
+                    source: frameWindow,
+                    data: {
+                        type: CUSTOM_HTML_BRIDGE_SET_STATE_TYPE,
+                        token: VALID_TOKEN,
+                        requestId: "r3",
+                        expectedRevision: -1,
+                        state: { score: 1 },
+                    },
+                },
+                frameWindow,
+                VALID_TOKEN,
+            ),
+        ).toMatchObject({ kind: "invalid_set_state", requestId: "r3" });
+
+        expect(
+            parseCustomHtmlBridgeRequest(
+                {
+                    origin: "null",
+                    source: frameWindow,
+                    data: {
+                        type: CUSTOM_HTML_BRIDGE_SET_STATE_TYPE,
+                        token: VALID_TOKEN,
+                        requestId: "r4",
+                        expectedRevision: 1,
+                        state: JSON.parse('{"__proto__":{"polluted":true}}'),
+                    },
+                },
+                frameWindow,
+                VALID_TOKEN,
+            ),
+        ).toMatchObject({ kind: "invalid_set_state", requestId: "r4" });
+
+        let deep: unknown = 1;
+        for (let i = 0; i < 7; i += 1) deep = { a: deep };
+        expect(
+            parseCustomHtmlBridgeRequest(
+                {
+                    origin: "null",
+                    source: frameWindow,
+                    data: {
+                        type: CUSTOM_HTML_BRIDGE_SET_STATE_TYPE,
+                        token: VALID_TOKEN,
+                        requestId: "r5",
+                        expectedRevision: 1,
+                        state: deep,
+                    },
+                },
+                frameWindow,
+                VALID_TOKEN,
+            ),
+        ).toMatchObject({ kind: "invalid_set_state", requestId: "r5" });
+
+        expect(
+            parseCustomHtmlBridgeRequest(
+                {
+                    origin: "null",
+                    source: frameWindow,
+                    data: {
+                        type: CUSTOM_HTML_BRIDGE_SET_STATE_TYPE,
+                        token: VALID_TOKEN,
+                        requestId: "r6",
+                        expectedRevision: 1,
+                        state: { big: "x".repeat(65 * 1024) },
+                    },
+                },
+                frameWindow,
+                VALID_TOKEN,
+            ),
+        ).toMatchObject({ kind: "invalid_set_state", requestId: "r6" });
+
+        // Sliding-window rate limiter: 10 writes per 10,000 ms
+        let now = 1_000;
+        const limiter = createBridgeWriteRateLimiter({ now: () => now });
+        for (let i = 0; i < 10; i += 1) {
+            expect(limiter.tryConsume()).toBe(true);
+            now += 100;
+        }
+        expect(limiter.tryConsume()).toBe(false);
+        now = 11_000;
+        expect(limiter.tryConsume()).toBe(true);
     });
 });
