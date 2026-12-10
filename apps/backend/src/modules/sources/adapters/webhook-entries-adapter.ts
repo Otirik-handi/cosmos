@@ -48,7 +48,6 @@ export class PrismaWebhookEntriesAdapter {
             } else {
                 await this.prisma.triggerBinding.create({
                     data: {
-                        sourceId: plan.sourceId,
                         planId: plan.id,
                         kind: "webhook",
                         configJson: JSON.stringify({}),

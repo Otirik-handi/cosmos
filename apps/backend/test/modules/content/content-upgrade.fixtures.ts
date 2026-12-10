@@ -8,6 +8,7 @@ export const firstContentMigration = "20261008120000_content_representation";
 const lastLegacyMigration = "20260924100000_story_revision_producer";
 const factTables = ["SourceInstance", "Entry", "EntryRevision", "Observation", "Story", "StoryRevision", "Asset", "DomainEvent"] as const;
 const droppedLegacyColumns: Partial<Record<(typeof factTables)[number], Record<string, true>>> = {
+    SourceInstance: { enabled: true, connectionId: true },
     Observation: { runId: true },
     DomainEvent: { runId: true },
 };

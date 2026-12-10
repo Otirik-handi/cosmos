@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import "reflect-metadata";
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import {
+    EntityMergeConflictError,
     EntityNotFoundError,
     EntityRelationConflictError,
     EntityRevisionConflictError,
@@ -69,5 +71,78 @@ describe("EntitiesController orchestration", () => {
 
         await expect(makeController({ createEntity: vi.fn() }).createEntity({ name: "Jeff Dean", type: "superhero" } as never))
             .rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it("lists dedup candidates and merges entities with 409/404/400 mapping", async () => {
+        const dedupList = {
+            items: [{
+                groupKey: "person:entity-a",
+                type: "person",
+                matchReason: "normalized_name",
+                entities: [{
+                    id: "entity-a",
+                    revisionId: "rev-e-1",
+                    type: "person",
+                    name: "Jeff Dean",
+                    storyCount: 2,
+                    relationCount: 1,
+                    updatedAt: "2026-12-10T00:00:00.000Z",
+                }, {
+                    id: "entity-b",
+                    revisionId: "rev-e-2",
+                    type: "person",
+                    name: "jeff-dean",
+                    storyCount: 0,
+                    relationCount: 0,
+                    updatedAt: "2026-12-09T00:00:00.000Z",
+                }],
+            }],
+        };
+        const port = {
+            listDedupCandidates: vi.fn().mockResolvedValue(dedupList),
+            mergeEntities: vi.fn().mockResolvedValue(entityDetailFixture()),
+        };
+        const ctrl = makeController(port);
+        await expect(ctrl.listDedupCandidates()).resolves.toEqual(dedupList);
+        await expect(ctrl.mergeEntities({
+            canonicalEntityId: "entity-a",
+            obsoleteEntityIds: ["entity-b"],
+            actor: "user",
+            reason: "duplicate",
+        } as never)).resolves.toMatchObject({ entity: { id: "entity-a" } });
+        expect(port.mergeEntities).toHaveBeenCalledWith({
+            canonicalEntityId: "entity-a",
+            obsoleteEntityIds: ["entity-b"],
+            actor: "user",
+            reason: "duplicate",
+        });
+
+        await expect(makeController({
+            mergeEntities: vi.fn().mockRejectedValue(new EntityMergeConflictError("already merged")),
+        }).mergeEntities({ canonicalEntityId: "entity-a", obsoleteEntityIds: ["entity-b"] } as never))
+            .rejects.toBeInstanceOf(ConflictException);
+
+        await expect(makeController({
+            mergeEntities: vi.fn().mockRejectedValue(new EntityNotFoundError("entity-missing")),
+        }).mergeEntities({ canonicalEntityId: "entity-a", obsoleteEntityIds: ["entity-missing"] } as never))
+            .rejects.toBeInstanceOf(NotFoundException);
+
+        await expect(makeController({ mergeEntities: vi.fn() }).mergeEntities({
+            canonicalEntityId: "entity-a",
+            obsoleteEntityIds: [],
+        } as never)).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it("registers static dedup-candidates and merges routes before entities/:entityId", () => {
+        const proto = EntitiesController.prototype;
+        const methods = Object.getOwnPropertyNames(proto).filter((name) => name !== "constructor");
+        const paths = methods
+            .map((name) => Reflect.getMetadata("path", proto[name as keyof typeof proto]) as string | undefined)
+            .filter((p): p is string => typeof p === "string");
+        expect(paths.indexOf("entities/dedup-candidates")).toBeGreaterThan(-1);
+        expect(paths.indexOf("entities/merges")).toBeGreaterThan(-1);
+        expect(paths.indexOf("entities/:entityId")).toBeGreaterThan(-1);
+        expect(paths.indexOf("entities/dedup-candidates")).toBeLessThan(paths.indexOf("entities/:entityId"));
+        expect(paths.indexOf("entities/merges")).toBeLessThan(paths.indexOf("entities/:entityId"));
     });
 });

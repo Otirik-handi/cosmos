@@ -63,10 +63,12 @@ import {
     type MoveEntryToStoryCommand,
     type RevisionDetail,
     type UpdateStoryRevisionCommand,
+    entityDedupCandidateListSchema,
     entityDetailSchema,
     entityPageSchema,
     createEntityCommandSchema,
     updateEntityCommandSchema,
+    mergeEntitiesCommandSchema,
     addEntityAliasCommandSchema,
     removeEntityAliasCommandSchema,
     linkStoryEntityCommandSchema,
@@ -77,10 +79,12 @@ import {
     unlinkEntryRelationCommandSchema,
     createEntityRelationCommandSchema,
     removeEntityRelationCommandSchema,
+    type EntityDedupCandidateList,
     type EntityDetail,
     type EntityPage,
     type CreateEntityCommand,
     type UpdateEntityCommand,
+    type MergeEntitiesCommand,
     type AddEntityAliasCommand,
     type RemoveEntityAliasCommand,
     type LinkStoryEntityCommand,
@@ -456,6 +460,21 @@ export class ContentClient extends SourcesClient {
         }
         return this.request(`/api/v1/entities?${params.toString()}`, {
             schema: entityPageSchema,
+        });
+    }
+
+    async listEntityDedupCandidates(): Promise<EntityDedupCandidateList> {
+        return this.request("/api/v1/entities/dedup-candidates", {
+            schema: entityDedupCandidateListSchema,
+        });
+    }
+
+    async mergeEntities(input: MergeEntitiesCommand): Promise<EntityDetail> {
+        const payload = mergeEntitiesCommandSchema.parse(input);
+        return this.request("/api/v1/entities/merges", {
+            method: "POST",
+            body: payload,
+            schema: entityDetailSchema,
         });
     }
 

@@ -14,9 +14,7 @@ model SourceInstance {
   sourceDefinitionRef String
   operationId         String
   configJson          String
-  enabled             Boolean             @default(false)
   revision            Int                 @default(1)
-  connectionId        String?
   // 墓碑（AUT-001）：删除来源只删配置与调度绑定，已录入的 Entry/Observation 必须保留，
   // 而 Entry.sourceInstanceId 是必填级联外键——硬删会带走全部历史，所以来源行留下、
   // 从产品面消失（列表/读取/调度都过滤 deletedAt）。
@@ -25,40 +23,30 @@ model SourceInstance {
   updatedAt           DateTime            @updatedAt
   observations        Observation[]
   workflowRuns        WorkflowRun[]
-  checkpoint          Checkpoint?
   entries             Entry[]
-  connection          ConnectionInstance? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
-  triggerBindings     TriggerBinding[]    @relation("TriggerBindingSource")
   plan                CollectionPlan?
 
-  @@index([connectionId])
 }
 
-// First-class trigger (ADR-0018): when a source is started, expressed as a
-// schedule/manual binding. ADR-0023 moves the binding's owner to the
-// CollectionPlan; planId stays nullable until the backfill and the read switch
-// land, so the source-keyed scheduler keeps working. ADR-0025 replaces the
-// single-binding rule: a plan may hold one binding per kind (schedule plus
-// webhook), so uniqueness is scoped by kind instead of by owner.
+// First-class trigger (ADR-0018/0023/0025): owned by CollectionPlan (Step 4
+// contract cleanup removed the legacy SourceInstance ownership columns). A plan
+// may hold one binding per kind (schedule plus webhook).
 model TriggerBinding {
-  id           String          @id @default(cuid())
-  sourceId     String
-  planId       String?
-  kind         String          @default("schedule")
+  id           String         @id @default(cuid())
+  planId       String
+  kind         String         @default("schedule")
   configJson   String
-  enabled      Boolean         @default(true)
-  revision     Int             @default(1)
+  enabled      Boolean        @default(true)
+  revision     Int            @default(1)
   // Webhook 入口（ADR-0024）：只有 kind = webhook 的行使用这两列。webhookToken 是入口
   // 路径里的不可猜标识（会出现在 URL 与日志里，所以它不是凭证）；凭证字节在
   // SecretStore 里，这里只留不透明引用。
-  webhookToken String?         @unique
+  webhookToken String?        @unique
   secretRef    String?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
-  source       SourceInstance  @relation("TriggerBindingSource", fields: [sourceId], references: [id], onDelete: Cascade)
-  plan         CollectionPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  plan         CollectionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
 
-  @@unique([sourceId, kind])
   @@unique([planId, kind])
 }
 
@@ -109,7 +97,6 @@ model ConnectionInstance {
   lastCheckedAt DateTime?
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
-  sources       SourceInstance[]
   plans         CollectionPlan[]
   version       Int              @default(1)
 }
@@ -210,16 +197,14 @@ model ConnectorStateNamespace {
 }
 
 model Checkpoint {
-  id               String          @id @default(cuid())
-  sourceInstanceId String          @unique
-  planId           String?         @unique
-  cursor           String?
-  revision         Int             @default(0)
-  workflowRunId    String?
-  updatedAt        DateTime        @updatedAt
-  sourceInstance   SourceInstance  @relation(fields: [sourceInstanceId], references: [id], onDelete: Cascade)
-  plan             CollectionPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
-  workflowRun      WorkflowRun?    @relation(fields: [workflowRunId], references: [id], onDelete: SetNull)
+  id            String         @id @default(cuid())
+  planId        String         @unique
+  cursor        String?
+  revision      Int            @default(0)
+  workflowRunId String?
+  updatedAt     DateTime       @updatedAt
+  plan          CollectionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  workflowRun   WorkflowRun?   @relation(fields: [workflowRunId], references: [id], onDelete: SetNull)
 }
 
 model Job {
@@ -557,6 +542,7 @@ model Entity {
   storyLinks        StoryEntity[]
   fromRelations     EntityRelation[] @relation("EntityRelationFrom")
   toRelations       EntityRelation[] @relation("EntityRelationTo")
+  redirects         EntityRedirect[] @relation("EntityCanonicalRedirect")
 }
 
 model EntityRevision {
@@ -583,6 +569,17 @@ model EntityAlias {
   entity    Entity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
 
   @@unique([entityId, name])
+}
+
+// Permanent ID redirect left behind when obsoleteEntityId is merged into
+// canonicalEntityId (ORG-003). Separate from EntityAlias (display name aliases).
+model EntityRedirect {
+  id                String   @id
+  canonicalEntityId String
+  createdAt         DateTime @default(now())
+  canonicalEntity   Entity   @relation("EntityCanonicalRedirect", fields: [canonicalEntityId], references: [id], onDelete: Cascade)
+
+  @@index([canonicalEntityId])
 }
 
 model StoryEntity {

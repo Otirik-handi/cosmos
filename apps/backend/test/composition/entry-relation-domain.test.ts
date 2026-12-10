@@ -451,7 +451,6 @@ async function seedEntries(prisma: PrismaClient): Promise<void> {
                 sourceDefinitionRef: "source.rss@1",
                 operationId: "fetch",
                 configJson: "{}",
-                enabled: true,
             },
         });
     }

@@ -154,7 +154,7 @@ export function createBackendCore(options: BackendCoreOptions = {}) {
     const connectorStateExport = new PrismaConnectorStateExportAdapter(prisma);
 
     // 4. entities
-    const entities = new PrismaEntitiesAdapter(prisma);
+    const entities = new PrismaEntitiesAdapter(prisma, uow, domainEvents);
     const entityLinks = new PrismaEntityLinksAdapter(prisma, domainEvents, entities, {
         resolveCanonicalStoryId: (id) => storyRead.resolveCanonicalStoryId(id),
         getStoryDetail: (id) => storyRead.story(id),

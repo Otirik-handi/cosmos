@@ -131,7 +131,7 @@ export class PrismaConnectionsAdapter {
         });
         await this.uow.run(async (tx) => {
             const db = requirePrismaTx(tx);
-            await db.sourceInstance.updateMany({
+            await db.collectionPlan.updateMany({
                 where: { connectionId },
                 data: { connectionId: null },
             });

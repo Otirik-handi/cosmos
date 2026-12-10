@@ -2,6 +2,8 @@ export {
     fingerprintEntityRevision,
     type EntityRevisionContent,
 } from "./domain/entity-fingerprint.js";
+export { EntityMergeConflictError } from "./domain/entity-errors.js";
+export { normalizeEntityName } from "./domain/entity-name-normalization.js";
 export type {
     EntityStoryReaderPort,
     StoryEntityLinkWriterPort,

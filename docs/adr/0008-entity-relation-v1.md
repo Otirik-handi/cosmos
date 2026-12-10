@@ -79,3 +79,9 @@ Task 10/11 已交付 Story 与 Topic 域模型：多成员 Story、版本化 `St
 - 设计 Entity merge/dedup，需要定义 canonical/alias 与 Story↔Entity/Entity↔Entity 的关系重映射；
 - 引入 `evidence_for`/`mentions`（ORG-011），需要与 Story↔Entity 的边界统一；
 - 混合召回/推荐排序开始消费 Entity/关系（REC-009/012 Phase 4），需要定义关系图查询投影与索引。
+
+## 2026-12-10 增量演进注记
+
+- **ORG-003 Entity 合并与去重收口（触发 Revisit Gate「设计 Entity merge/dedup」项）**：在独立 worktree `feat/phase2-closure` 落地第 53 号迁移 `20261210100000_entity_redirect`，新增永久 ID 重定向表 `EntityRedirect(id @id, canonicalEntityId, createdAt)`（与名称别名表 `EntityAlias` 分离）。
+- **候选发现与单事务合并**：新增 `GET /api/v1/entities/dedup-candidates`（同类型并查集候选发现，`normalized_name` / `alias_overlap`）与 `POST /api/v1/entities/merges`（已登记 `POST_TASK44_ADDED_ROUTES`）。手动合并允许跨类型（保留主实体类型），在单事务内迁移去重 `StoryEntity`、重写/去重/丢弃自环 `EntityRelation`、合并别名并保留历史 `EntityRevision`、扁平化重定向链并写入 `entity.merged.v1`。
+- **旧 ID 语义与产品入口**：旧实体 ID 读取自动跳转至 canonical 实体，写入返回 `409`；Web 列表页新增重复候选区，详情页新增搜索合并入口。

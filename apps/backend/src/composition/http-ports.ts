@@ -46,7 +46,7 @@ export function createBackendHttpPorts(core: BackendCore): BackendHttpPorts {
         },
         getStorageStats: () => adapters.systemBackup.getStorageStats(),
         listBackups: () => adapters.systemBackup.listBackups(),
-        createBackup: () => adapters.systemBackup.createBackup(),
+        createBackup: (options) => adapters.systemBackup.createBackup(options),
         restoreBackup: (backupId) => adapters.systemBackup.restoreBackup(backupId),
         exportUserData: () => services.userDataExport.exportUserData(),
     };
@@ -103,6 +103,8 @@ export function createBackendHttpPorts(core: BackendCore): BackendHttpPorts {
         updateEntity: (input) => adapters.entities.updateEntity(input),
         addEntityAlias: (input) => adapters.entities.addEntityAlias(input),
         removeEntityAlias: (input) => adapters.entities.removeEntityAlias(input),
+        listDedupCandidates: () => adapters.entities.listDedupCandidates(),
+        mergeEntities: (input) => adapters.entities.mergeEntities(input),
         linkStoryEntity: (input) => adapters.entityLinks.linkStoryEntity(input),
         unlinkStoryEntity: (input) => adapters.entityLinks.unlinkStoryEntity(input),
         createEntityRelation: (input) => adapters.entityLinks.createEntityRelation(input),

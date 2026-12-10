@@ -10,6 +10,7 @@ import {
     sourceDefinitionPageSchema,
     storageStatsSchema,
     backupSnapshotSchema,
+    createBackupCommandSchema,
     userDataExportSchema,
     type ConnectorDescriptor,
     type ConnectorStateExport,
@@ -22,6 +23,7 @@ import {
     type SourceDefinitionManifest,
     type StorageStats,
     type BackupSnapshot,
+    type CreateBackupCommand,
     type UserDataExport,
     userOrganizationAckSchema,
     type UserOrganizationAck,
@@ -65,9 +67,11 @@ export class PlatformClient extends HttpCosmosClientBase {
         });
     }
 
-    async createBackup(): Promise<BackupSnapshot> {
+    async createBackup(input?: CreateBackupCommand): Promise<BackupSnapshot> {
+        const payload = input === undefined ? undefined : createBackupCommandSchema.parse(input);
         return this.request("/api/v1/backups", {
             method: "POST",
+            ...(payload !== undefined ? { body: payload } : {}),
             schema: backupSnapshotSchema,
         });
     }

@@ -209,15 +209,15 @@ Cosmos 最终应成为用户可控制的“信息采集与理解层”：
 
 以下问题不会阻塞 Phase 0，但会影响后续范围或顺序：
 
-1. 文本、图片、视频、私信和历史修订的默认保留预算及清理策略。
+1. 文本、图片、视频、私信和历史修订的默认保留预算及清理策略。（2026-12-10 注记：图片按来源策略、预算与保留期清理已由 [ADR-0014](../adr/0014-per-source-media-policy-v1.md)/[0015](../adr/0015-media-retry-retention-v1.md) 落地；文本、视频、私信与历史修订的全局默认保留预算仍待定。）
 2. BiliBili、X、Telegram、公众号、QQ群和 AIHOT 的合法、稳定接入方式。
 3. Board 是否在 Phase 2 就支持多个实例，还是先只提供一个默认 Board。（2026-09-09 注记：按 [`board-section-block-v1` Proposal](../proposals/board-section-block-v1.md) 决策为多 Board 实体 + 产品预置一个默认 Board，见 ADR-0010。）
 4. 摘要链接只在本机/局域网访问，还是提供受鉴权的公网发布。
 5. 首批推送渠道的优先级，以及 QQ 采用的具体适配方式。
 6. 远端 Git 托管、发布方式和跨平台目标。
-7. 同一 Workspace 的并发更新、重复触发合并和取消/接管语义。
+7. 同一 Workspace 的并发更新、重复触发合并和取消/接管语义。（2026-12-10 注记：`Workspace` v1 与 `Workspace Auto-Refresh` v1 已落地且采用 CAS 互斥、失败/取消不覆盖上一成功版；并发更新合并与取消/接管细则仍待定。）
 8. Agent 候选 Revision 的接受/拒绝界面，以及字段保护的最小实现。
-9. `updated_since_last_seen` 在不同 surface、Story split 和 Story merge 后的投影规则。
+9. `updated_since_last_seen` 在不同 surface、Story split 和 Story merge 后的投影规则。（2026-12-10 注记：全局 Story 级 `ReadState` v1 及 split/merge 投影规则已落地；按不同 surface 拆分的独立已读进度仍待定。）
 10. 显式 state migration command 的批量操作、撤销和用户确认边界。（2026-09-15 注记：split 的用户状态迁移按 [`story-split-user-state-migration-v1` Proposal](../proposals/story-split-user-state-migration-v1.md) 与 ADR [`0020`](../adr/0020-story-split-user-state-migration-v1.md) 收窄——批量以「一次命令显式声明多类对象、每类上限 500」表达，撤销是同一命令的反向调用而不是账本回放，确认边界是「API 不做二次确认、Web 提交前显示迁移摘要并在超过 20 项时提示批量」。其它 state migration 场景——merge 之外的跨对象批量、一键撤销、通用撤销账本——仍待决定。）
 11. Bun 开发与 Node 生产在 Next、Nest、Prisma、Worker 和 Harness Adapter 上的完整兼容矩阵及发布检查。
 12. Prisma/SQLite 的 FTS5 migration、触发器、Raw SQL Repository 和未来存储替换边界。
@@ -226,8 +226,8 @@ Cosmos 最终应成为用户可控制的“信息采集与理解层”：
     execution placement 已有独立草案。
 14. Desktop Shell 的具体实现、Node sidecar 生命周期以及安装、升级和卸载行为。
 15. `pi-ai` 直接接入到 Harness `ModelRuntime` 的迁移门槛，以及 NeuroBook Harness 与独立 Harness 的行为差异。
-16. SecretStore 的第一版后端是操作系统凭据库、加密文件还是其它本地实现；无论实现如何，公共合同均只暴露 SecretRef/能力受限租约。
-17. Adapter 的 Source 操作是由多个 SourceDefinition、一个带 operation 的 SourceDefinition，还是用户可见的“采集计划”聚合表达。
+16. SecretStore 的第一版后端是操作系统凭据库、加密文件还是其它本地实现；无论实现如何，公共合同均只暴露 SecretRef/能力受限租约。（2026-12-10 注记：`FileSecretStore` 已由 [ADR-0017](../adr/0017-connection-secret-state-v1.md) → [ADR-0036](../adr/0036-secret-store-encryption-v1.md) 落地 AES-256-GCM 静态加密，对外仅暴露不透明 `SecretRef`；OS 凭据库与主密钥轮换 CLI 仍后置。）
+17. Adapter 的 Source 操作是由多个 SourceDefinition、一个带 operation 的 SourceDefinition，还是用户可见的“采集计划”聚合表达。（2026-12-10 注记：已由 [ADR-0023](../adr/0023-collection-plan-v1.md)/[0025](../adr/0025-multi-trigger-per-plan.md)/[0027](../adr/0027-connection-login-lifecycle-v1.md) 裁定为 `CollectionPlan` 聚合表达，按计划隔离连接、触发器、媒体预算与 checkpoint。）
 18. `nb-workflow` Kernel/Backend Port 与 Cosmos Durable Host 如何映射 Activity、Job/Attempt、fan-out/fan-in、等待、子 Workflow、取消/接管和可恢复 journal；Graph/IR 转换为脚本语义的具体 API。
 19. Entry → Story 的 Proposal 在什么置信度、来源类型和用户设置下可以自动接受，哪些字段必须人工确认。
 20. 推荐系统的第一版 Feed surface、用户反馈权重、LLM 异步特征和 Top-N rerank 的预算边界。

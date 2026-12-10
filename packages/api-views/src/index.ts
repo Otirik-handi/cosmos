@@ -110,13 +110,13 @@ export {
     type RunControlResult, type RunSnapshot, type RunStatus,
 } from "./run-control.js";
 export {
-    backupSnapshotSchema, connectorStateExportQuerySchema, connectorStateExportSchema,
+    backupSnapshotSchema, createBackupCommandSchema, connectorStateExportQuerySchema, connectorStateExportSchema,
     connectorStateImportCommandSchema,
     connectorStateImportResultSchema, connectorStateNamespaceSummarySchema,
     eventSnapshotSchema, healthResponseSchema, serviceErrorCodeSchema,
     serviceErrorSchema, snapshotRequiredPayloadSchema, sseEventSchema, storageStatsSchema,
     userDataExportSchema, userDataExportTargetSchema,
-    type BackupSnapshot, type ConnectorStateExport, type ConnectorStateExportQuery,
+    type BackupSnapshot, type CreateBackupCommand, type ConnectorStateExport, type ConnectorStateExportQuery,
     type ConnectorStateExportScope, type ConnectorStateImportCommand,
     type ConnectorStateImportResult, type ConnectorStateNamespaceSummary,
     type EventEnvelope, type EventSnapshot, type HealthResponse,
@@ -173,15 +173,17 @@ export {
 } from "./topic.js";
 export {
     addEntityAliasCommandSchema, createEntityCommandSchema, createEntityRelationCommandSchema,
+    entityDedupCandidateGroupSchema, entityDedupCandidateListSchema, entityDedupMatchReasonSchema,
     entityDetailSchema, entityLinkProvenanceSchema, entityPageSchema, entityRelationSchema,
     entityRelationTypeSchema, entitySchema, entityStoryLinkSchema, entitySummarySchema,
-    entityTypeSchema, linkStoryEntityCommandSchema, removeEntityAliasCommandSchema,
+    entityTypeSchema, linkStoryEntityCommandSchema, mergeEntitiesCommandSchema, removeEntityAliasCommandSchema,
     removeEntityRelationCommandSchema, unlinkStoryEntityCommandSchema,
     updateEntityCommandSchema, type AddEntityAliasCommand, type CreateEntityCommand,
-    type CreateEntityRelationCommand, type Entity, type EntityDetail,
+    type CreateEntityRelationCommand, type Entity, type EntityDedupCandidateGroup,
+    type EntityDedupCandidateList, type EntityDedupMatchReason, type EntityDetail,
     type EntityLinkProvenance, type EntityPage, type EntityRelation, type EntityRelationType,
     type EntityStoryLink, type EntitySummary, type EntityType, type LinkStoryEntityCommand,
-    type RemoveEntityAliasCommand, type RemoveEntityRelationCommand,
+    type MergeEntitiesCommand, type RemoveEntityAliasCommand, type RemoveEntityRelationCommand,
     type UnlinkStoryEntityCommand, type UpdateEntityCommand,
 } from "./entity.js";
 export {

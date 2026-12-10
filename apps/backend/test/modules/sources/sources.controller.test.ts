@@ -183,6 +183,15 @@ describe("SourcesController removal, projection and probes", () => {
         expect(updated.mediaPolicy).toEqual(media);
         expect(updated.planId).toBe("plan:source-1");
         expect(updated.planRevisionId).toBe("plan:source-1:1");
+        expect(updated.enabled).toBe(true);
+        expect(updated.connectionId).toBeNull();
+
+        const disabledPlanSource = { ...base, enabled: false, connectionId: "conn-1" };
+        const readController = makeController({ getSource: vi.fn().mockResolvedValue(disabledPlanSource) });
+        await expect(readController.getSource("source-1")).resolves.toMatchObject({
+            enabled: false,
+            connectionId: "conn-1",
+        });
     });
 
     it("queues source probe and validates source config probes synchronously", async () => {

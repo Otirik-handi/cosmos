@@ -43,6 +43,8 @@ const POST_TASK44_ADDED_ROUTES = [
     "POST /api/v1/read-states",
     "POST /api/v1/read-states/removals",
     "POST /api/v1/read-states/batch",
+    "GET /api/v1/entities/dedup-candidates",
+    "POST /api/v1/entities/merges",
 ] as const;
 
 const POST_TASK44_REMOVED_ROUTES = [

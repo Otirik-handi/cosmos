@@ -318,7 +318,6 @@ async function seedFixture(prisma: PrismaClient): Promise<MediaRetryFence> {
                 sourceDefinitionRef: "source.rss@1",
                 operationId: "fetch",
                 configJson: "{}",
-                enabled: true,
                 revision: 1,
             },
         });
@@ -340,7 +339,6 @@ async function seedFixture(prisma: PrismaClient): Promise<MediaRetryFence> {
             sourceDefinitionRef: "source.rss@1",
             operationId: "fetch",
             configJson: "{}",
-            enabled: true,
             revision: 1,
         },
     });

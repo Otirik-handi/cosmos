@@ -699,4 +699,9 @@ Agent 提示并记录的后果（维护者维持原选择）：右栏在 1024 px
 
 ## 分册索引
 
-本页既有原文保持不变；后续原话按预算进入活跃分册，封口后只读。当前活跃分册：[2026-11：Task 42 收尾](0001-original-requirements-active-2026-11.md)（Story 实际成本、E2E、文档；未封口）。
+本页既有原文保持不变；后续原话按预算进入活跃分册，封口后只读。
+
+| 分册 | 范围 | 状态 |
+| --- | --- | --- |
+| [2026-11：Task 42 收尾与仓库目录重构](0001-original-requirements-active-2026-11.md) | Story 实际成本、计费、Agent 超时/错误展示、仓库目录重构 | 已封口（2026-11-30） |
+| [2026-12：Phase 3 控制闭环与近期增量补记](0001-original-requirements-active-2026-12.md) | Phase 3 控制闭环、Workspace、ReadState、Auto-Refresh、SecretStore 加密、`custom` 沙箱 | 未封口（活跃） |

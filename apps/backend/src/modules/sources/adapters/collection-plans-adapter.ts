@@ -144,7 +144,6 @@ export class PrismaCollectionPlansAdapter {
                     await db.triggerBinding.upsert({
                         where: { planId_kind: { planId, kind: "schedule" } },
                         create: {
-                            sourceId: current.sourceId,
                             planId,
                             kind: "schedule",
                             configJson: JSON.stringify({ intervalMs: input.scheduleIntervalMs }),

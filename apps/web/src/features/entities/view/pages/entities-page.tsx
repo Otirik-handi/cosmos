@@ -3,11 +3,15 @@
 import { RefreshCcw, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import type { EntityDedupCandidateGroup } from "@cosmos/api-views";
 
 import { useEntityWorkspace } from "@/features/entities";
 import { useNoticeToast } from "@/shared/shell/use-notice-toast";
 import { useStoryWorkspace } from "@/features/story";
 
+import { readError } from "@/shared/model/client";
+import { entityMergeCopy } from "@/shared/copy/areas/entities";
+import { DedupCandidatesSection } from "@/features/entities/view/list/dedup-candidates-section";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { ENTITY_TYPE_OPTIONS } from "@/features/entities";
@@ -23,22 +27,53 @@ export function EntitiesPage() {
     const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [mergingGroupKey, setMergingGroupKey] = useState<string | null>(null);
     const [newName, setNewName] = useState("");
     const [newType, setNewType] = useState<string>(ENTITY_TYPE_OPTIONS[0]?.value ?? "person");
 
     /** 写回执走 toast；`error` 仍由页面横幅显示。上下文对象身份稳定由 hook 保证。 */
-    const { context: workspaceContext } = useNoticeToast(setError, setLoading);
+    const { context: workspaceContext, showNotice } = useNoticeToast(setError, setLoading);
     const storyWorkspace = useStoryWorkspace(workspaceContext);
-    const { createEntity, entities, loadEntities } = useEntityWorkspace(workspaceContext, storyWorkspace);
+    const {
+        createEntity,
+        dedupCandidates,
+        entities,
+        loadDedupCandidates,
+        loadEntities,
+        mergeEntities,
+    } = useEntityWorkspace(workspaceContext, storyWorkspace);
 
     useEffect(() => {
-        void loadEntities().finally(() => setLoading(false));
-    }, [loadEntities]);
+        void Promise.all([loadEntities(), loadDedupCandidates()]).finally(() => setLoading(false));
+    }, [loadDedupCandidates, loadEntities]);
 
     useLiveTopic("stories", () => {
         void loadEntities();
+        void loadDedupCandidates();
     });
 
+    const handleMergeGroup = async (
+        group: EntityDedupCandidateGroup,
+        canonicalEntityId: string,
+    ): Promise<void> => {
+        const obsoleteEntityIds = group.entities
+            .map((item) => item.id)
+            .filter((id) => id !== canonicalEntityId);
+        if (obsoleteEntityIds.length === 0) {
+            return;
+        }
+        const canonicalName = group.entities.find((item) => item.id === canonicalEntityId)?.name ?? "";
+        setMergingGroupKey(group.groupKey);
+        setError(null);
+        try {
+            await mergeEntities({ canonicalEntityId, obsoleteEntityIds });
+            showNotice(entityMergeCopy.dedup.groupMergedNotice(canonicalName, obsoleteEntityIds.length));
+        } catch (caught) {
+            setError(readError(caught));
+        } finally {
+            setMergingGroupKey(null);
+        }
+    };
     return (
         <div className="flex w-full flex-col gap-4">
             <div className="flex flex-wrap items-center gap-3">
@@ -51,7 +86,10 @@ export function EntitiesPage() {
                 <Button
                     className="ml-auto"
                     disabled={loading}
-                    onClick={() => void loadEntities()}
+                    onClick={() => {
+                        void loadEntities();
+                        void loadDedupCandidates();
+                    }}
                     size="sm"
                     variant="outline"
                 >
@@ -98,6 +136,13 @@ export function EntitiesPage() {
                     {messages.pages.entities.create}
                 </Button>
             </div>
+
+            <DedupCandidatesSection
+                busyGroupKey={mergingGroupKey}
+                groups={dedupCandidates}
+                onMergeGroup={handleMergeGroup}
+                onOpenEntity={(id) => router.push(`/entities/${encodeURIComponent(id)}`)}
+            />
 
             {loading && entities.length === 0 ? (
                 <p className="text-[13px] text-muted-foreground">{messages.common.loading}</p>

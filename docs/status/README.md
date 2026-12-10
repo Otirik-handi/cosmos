@@ -1,5 +1,7 @@
 # Cosmos Project Status
 
+> P2 Phase 0 文档债务对齐与 Phase 2 三项遗留收口（2026-12-10，独立 worktree `feat/phase2-closure` 交付，迁移 #53 `20261210100000_entity_redirect`、#54 `20261210110000_collection_plan_contract_cleanup`；[ADR-0019](../adr/0019-ops-storage-v1.md)、[ADR-0008](../adr/0008-entity-relation-v1.md)、[ADR-0023](../adr/0023-collection-plan-v1.md)）：完成 Phase 0 文档债务对齐，并收口三项 Phase 2 遗留——① **OPS-004 Blob 目录备份**：`POST /backups` 默认目录快照 `backup-<ts>/`（`cosmos.sqlite` + `blobs/` + `manifest.json`，支持 `{ includeBlobs: false }`），`backupSnapshotSchema` 扩 `databaseBytes`/`blobBytes`/`blobFileCount`/`includesBlobs`，含 Blob 恢复 staging 原子切换并失败回滚、旧 `.sqlite`/纯库恢复保 `blobs/`，恢复前统一生成含 Blob `pre-restore-<ts>/`，Web 存储面板同步升级；② **ORG-003 Entity 合并去重**：新增 `GET /api/v1/entities/dedup-candidates` 与 `POST /api/v1/entities/merges`（路由 +2），同类型并查集候选（`normalized_name`/`alias_overlap`），手动跨类型单事务合并去重 `StoryEntity`/`EntityRelation`、合并别名并保历史 `EntityRevision`、写 `EntityRedirect` 扁平化链与 `entity.merged.v1`（旧 ID 读跳转/写 409），Web 补齐候选与合并入口；③ **AUT-010 Step 4 Contract 清理**：删 `SourceInstance.enabled`/`connectionId`、`TriggerBinding.sourceId`、`Checkpoint.sourceInstanceId` 与 `ConnectionInstance.sources`，收紧 `TriggerBinding.planId`/`Checkpoint.planId` 为 `NOT NULL`（保留 `SourceInstance.operationId` 与 `WorkflowRun.sourceInstanceId`，`/sources` 兼容投影）；`@cosmos/api-views` 导出 722→732 项（+10）。验证结果以当前 worktree 实测为准。
+
 > P1 Workspace `custom` HTML 安全沙箱 v1（2026-12-09，独立 worktree `feat/workspace-custom-html-sandbox` 交付，迁移 #52 `20261209100000_workspace_custom_html_sandbox`；[ADR-0037](../adr/0037-workspace-custom-html-sandbox-v1.md)，提案 [workspace-custom-html-sandbox-v1](../proposals/workspace-custom-html-sandbox-v1.md)）：`Workspace.kind` 扩至 5 类新增 `custom`（「自定义页面」），`WorkspaceArtifactRevision` 增量新增 `renderMode`/`customPayloadJson`/`htmlEntrySha256`，`@cosmos/api-views` 导出 718→722 项（零新增路由）；服务端 `parse5` AST fail-closed 校验（≤256 KiB、禁外链与危险标签、`custom` 输出 `maxOutputTokens: 12000`、失败保旧版）；Web `WorkspaceCustomHtmlView` 用 `srcDoc` + 不可覆写 CSP + `sandbox="allow-scripts"` 不透明源隔离渲染并钳制只读 `cosmos:custom-height`（240–4000 px），看板 0 `iframe`。worktree 实测通过：`db:validate`/`db:generate`/`typecheck`/3 项边界检查（275/299·13 模块/6 原语）/`lint:web`（0 error, 47 warnings）/`size-governance`（999 文件）/`build`（14 路由）、全仓单测 260/260 文件 1765/1765 用例（工作区 6/60、`api-views` 2/21、Web 5/30）、`test:e2e`（9/17）、`test:acceptance`（7/90）及 3 项工作区浏览器 E2E（`workspace-custom-html-sandbox`/`workspace-auto-refresh`/`workspace-loop`）；未运行：全量 `test:browser`、`test:browser:component-lab`、`smoke-node.ps1`、`test:docker`、真实 LLM 外呼。
 
 > P0 Issue #12（AIHOT 域名迁移）与全层基线回归（2026-12-09，零 Prisma 迁移）：`aiHotItemsUrl` 由 `https://aihot.virxact.com/api/v1/items` 迁至 `https://aihot.news/api/v1/items`（同步单测与 `docs/spec/connectors/0002-managed-collectors.md`）；滚动归档 7 段 2026-12 交付至 [`history-2026-12-completed.md`](history/history-2026-12-completed.md)、精简 `docs/spec/README.md` 迁移平铺列表、校准 Task 35/43 状态并安全删除已合并本地分支 `feat/story-artifact-v1`。全层实测通过：`db:validate`/`db:generate`/`typecheck`/3 项边界检查（274/298·13 模块/6 原语）/`lint:web`（0 error）/`build`、`test`（258 文件 / 1720 用例）、`test:property`（3/4）、`test:acceptance`（7/90）、`test:e2e`（9/17）、`test:browser`（77 passed, 2 skipped, 0 failed；首屏 JS 322.2KB）、`test:browser:component-lab`（64/64）、`scripts/smoke-node.ps1`、`COSMOS_ALLOW_REAL_NETWORK=true bun run test:real:aihot`（Run `run_1e0b5583-11ad-4f94-9b5c-1877e5c77b06`，50 条入库）与 `bun run test:docker`（4 服务构建/健康/RSS Run/Feed/清理）；未运行项：真实 LLM Provider 外呼、生产发布部署与长时运行压测。
@@ -44,7 +46,7 @@ Source 按 `sourceDefinitionRef + operationId + config` 创建为停用状态，
 
 ## 当前下一步
 
-**当前状态（2026-12-09）**：Task 35–44、运行底座三修复（`e5a70dc`）、Phase 3 产物与 Agent 控制闭环（`3ef0985`）、采集后自动理解（`d83cef0`）、持续专题工作区 `Workspace` v1、P1 `ReadState` v1、P2 后端遗留双轨清理、P0 工作区定时自动刷新 `Workspace Auto-Refresh` v1、P1 `SecretStore` 静态加密加固 v1、P0 Issue #12（AIHOT 域名迁移）及 P1 Workspace `custom` HTML 安全沙箱 v1 均已落地（历史补记见 [history-2026-11-completed-tasks.md](history/history-2026-11-completed-tasks.md) 与 [history-2026-12-completed.md](history/history-2026-12-completed.md)）。仍然有效的约束：
+**当前状态（2026-12-10）**：Task 35–44、运行底座三修复（`e5a70dc`）、Phase 3 产物与 Agent 控制闭环（`3ef0985`）、采集后自动理解（`d83cef0`）、持续专题工作区 `Workspace` v1、P1 `ReadState` v1、P2 后端遗留双轨清理、P0 工作区定时自动刷新 `Workspace Auto-Refresh` v1、P1 `SecretStore` 静态加密加固 v1、P0 Issue #12（AIHOT 域名迁移）、P1 Workspace `custom` HTML 安全沙箱 v1 及 Phase 2 三项遗留收口均已落地（历史补记见 [history-2026-11-completed-tasks.md](history/history-2026-11-completed-tasks.md) 与 [history-2026-12-completed.md](history/history-2026-12-completed.md)）。仍然有效的约束：
 
 - 右栏 240 px 下限与首屏预算约束保留；组件文案迁移仍剩基线存量（`inline-copy-baseline.json`，只减不增）。
 - Provider 删除为同步 204，有子模型则拒绝，默认 ID 不保护模型删除；默认库升级、真实公网外呼与生产部署未验。
@@ -53,7 +55,7 @@ Source 按 `sourceDefinitionRef + operationId + config` 创建为停用状态，
 下一步：推进 Agent Session、多文件页面文件夹与沙箱写回 Bridge v2，或按需补做真实 Provider 外呼与生产部署验收。
 **2026-09-18 复核与 Phase 2 收口（2026-09-15–24）**：完整记录已移入 [`history-2026-09-5.md`](history/history-2026-09-5.md) 与 [`history-2026-09-4.md`](history/history-2026-09-4.md)。仍开着的项：
 
-- Entity merge/dedup；批注正文字符级锚点；代码行数治理（`product-fixtures.tsx` 1192 行待组件实验室重做，其余在基线内）。
+- 批注正文字符级锚点；代码行数治理（`product-fixtures.tsx` 1192 行待组件实验室重做，其余在基线内）。
 - 搜索 FTS5 语法字符全当字面文本处理（`04ecbfc`，按空白切词短语 AND）。
 - **已知不稳定用例**：见[台账](../testing/known-unstable-cases.md)；Task 30/34 已修 Feed 竞态与排查 SQLite 锁；移动端 390px 断言继续暂停。
 - ING-009 后置项（历史媒体回填、音视频下载实体、单条目上限、默认值 env 化）与 Phase 1 后置债（发布部署、长时抓取、非 Windows smoke、长时恢复）按既定划线保留。
@@ -128,15 +130,15 @@ Source 按 `sourceDefinitionRef + operationId + config` 创建为停用状态，
 - Agent 候选 Revision 的接受/拒绝界面和字段保护最小实现。
 - 全局 Story 级 `ReadState` 与 Story split/merge 投影规则已随 `ReadState` v1 落地；按不同 surface 拆分的独立已读进度（若后续需要）仍留待后续。
 - 显式 state migration command 的批量操作、撤销和用户确认边界。
-- 文本、图片、视频、私信和历史修订的默认保留预算。
+- 文本、视频、私信和历史修订的默认保留预算（图片按来源保留期与预算清理已由 [ADR-0014](../adr/0014-per-source-media-policy-v1.md)/[0015](../adr/0015-media-retry-retention-v1.md) 落地）。
 - BiliBili 更深场景、X、Telegram、公众号、QQ群以及平台条款和长期稳定性。
-- 多 Board、公网摘要链接、推送渠道和跨平台发布策略。
+- 公网摘要链接、推送渠道和跨平台发布策略。
 - Source、Trigger、Workflow、Action 的产品关系已确认；更细的实现边界、版本合同和持久运行行为统一转入 Workflow Runtime Task。
 - Bun 开发与 Node 生产在 Next、Nest、Prisma、Worker 和 Harness Adapter 上的完整兼容矩阵。
 - Prisma/SQLite 的 FTS5 migration、触发器、Raw SQL Adapter 和未来存储替换边界。
 - 三种宿主模式的认证、Service Endpoint、SSE 恢复、Blob/Artifact 访问和版本协商。
 - Desktop Shell 的具体技术、安装/升级/卸载生命周期，以及 `pi-ai` 到 Harness 的迁移门槛。
-- SecretStore 第一版后端，以及 Adapter SecretRef/StateStore 的具体公共接口。
+- `SecretStore`（AES-256-GCM，[ADR-0036](../adr/0036-secret-store-encryption-v1.md)）与 `ConnectorStateStore`（[ADR-0017](../adr/0017-connection-secret-state-v1.md)/[0026](../adr/0026-connector-state-export-v1.md)）v1 已落地；主密钥轮换/重加密 CLI 与 OS 凭据库仍后置。
 - 脚本优先 Workflow API、Context、Action 调用、Child Workflow、Journal、Graph/IR 转换和 kind/tags。
 - Knowledge Manager Web Chat、`cosmos cli`、多分身共享记忆和 ingest 参与的具体运行合同；当前不建设审批 UI。
 - Research Request、Trigger、Research Workflow、外部渠道访问、结果重新入库和失败恢复语义。

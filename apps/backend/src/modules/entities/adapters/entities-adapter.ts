@@ -1,18 +1,70 @@
-import type { EntityDetail, EntityPage } from "@cosmos/api-views";
-import type { PrismaClient } from "@prisma/client";
-import { entityTypes, type EntityType } from "../../../shared/primitives/index.js";
+import type { EntityDedupCandidateList, EntityDetail, EntityPage, EntitySummary } from "@cosmos/api-views";
+import type { Prisma, PrismaClient } from "@prisma/client";
+import {
+    EntityNotFoundError,
+    EntityRevisionConflictError,
+    entityTypes,
+    type EntityType,
+} from "../../../shared/primitives/index.js";
+import { parseJson, requirePrismaTx, type UnitOfWork } from "../../../shared/storage/index.js";
+import { appendDomainEventRaw, type DomainEventWriterPort } from "../../workflow/index.js";
+import { buildEntityDedupCandidateList } from "../domain/entity-dedup.js";
+import { EntityMergeConflictError } from "../domain/entity-errors.js";
 import { fingerprintEntityRevision } from "../domain/entity-fingerprint.js";
-import { EntityNotFoundError, EntityRevisionConflictError } from "../../../shared/primitives/index.js";
-import { parseJson } from "../../../shared/storage/index.js";
-import { appendDomainEventRaw } from "../../workflow/index.js";
 
 export class PrismaEntitiesAdapter {
-    constructor(private readonly prisma: PrismaClient) {}
+    constructor(
+        private readonly prisma: PrismaClient,
+        private readonly uow: UnitOfWork,
+        private readonly domainEvents: DomainEventWriterPort,
+    ) {}
 
-    async entity(entityId: string): Promise<EntityDetail | null> {
-        return this.toEntityDetail(entityId);
+    async resolveCanonicalEntityId(
+        db: PrismaClient | Prisma.TransactionClient,
+        entityId: string,
+    ): Promise<string | null> {
+        const visited = new Set<string>();
+        let currentId = entityId;
+        while (!visited.has(currentId)) {
+            visited.add(currentId);
+            const redirect = await db.entityRedirect.findUnique({
+                where: { id: currentId },
+                select: { canonicalEntityId: true },
+            });
+            if (!redirect) {
+                const entity = await db.entity.findUnique({
+                    where: { id: currentId },
+                    select: { id: true },
+                });
+                return entity?.id ?? null;
+            }
+            currentId = redirect.canonicalEntityId;
+        }
+        return null;
     }
 
+    async assertNotMerged(
+        entityId: string,
+        db: PrismaClient | Prisma.TransactionClient = this.prisma,
+    ): Promise<void> {
+        const redirect = await db.entityRedirect.findUnique({
+            where: { id: entityId },
+            select: { canonicalEntityId: true },
+        });
+        if (redirect) {
+            throw new EntityMergeConflictError(
+                `Entity is already merged: ${entityId}`,
+            );
+        }
+    }
+
+    async entity(entityId: string): Promise<EntityDetail | null> {
+        const canonicalId = await this.resolveCanonicalEntityId(this.prisma, entityId);
+        if (!canonicalId) {
+            return null;
+        }
+        return this.toEntityDetail(canonicalId);
+    }
     async toEntityDetail(entityId: string): Promise<EntityDetail | null> {
         const entity = await this.prisma.entity.findUnique({
             where: { id: entityId },
@@ -152,6 +204,7 @@ export class PrismaEntitiesAdapter {
         actor?: string | null;
         reason?: string | null;
     }): Promise<EntityDetail | null> {
+        await this.assertNotMerged(input.entityId);
         const entity = await this.prisma.entity.findUnique({
             where: { id: input.entityId },
             include: { currentRevision: true },
@@ -214,6 +267,7 @@ export class PrismaEntitiesAdapter {
         actor?: string | null;
         reason?: string | null;
     }): Promise<EntityDetail | null> {
+        await this.assertNotMerged(input.entityId);
         const entity = await this.prisma.entity.findUnique({
             where: { id: input.entityId },
             select: { id: true },
@@ -253,6 +307,7 @@ export class PrismaEntitiesAdapter {
         actor?: string | null;
         reason?: string | null;
     }): Promise<EntityDetail | null> {
+        await this.assertNotMerged(input.entityId);
         const entity = await this.prisma.entity.findUnique({
             where: { id: input.entityId },
             select: { id: true },
@@ -292,7 +347,12 @@ export class PrismaEntitiesAdapter {
     }): Promise<EntityPage> {
         const parsed = input.cursor ? Number.parseInt(input.cursor, 10) : 0;
         const offset = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+        const redirects = await this.prisma.entityRedirect.findMany({
+            select: { id: true },
+        });
+        const redirectedIds = redirects.map((redirect) => redirect.id);
         const entities = await this.prisma.entity.findMany({
+            where: redirectedIds.length === 0 ? undefined : { id: { notIn: redirectedIds } },
             orderBy: { updatedAt: "desc" },
             skip: offset,
             take: input.limit + 1,
@@ -318,6 +378,229 @@ export class PrismaEntitiesAdapter {
             items,
             nextCursor: hasNext ? String(offset + input.limit) : null,
         };
+    }
+
+    async listDedupCandidates(): Promise<EntityDedupCandidateList> {
+        const redirects = await this.prisma.entityRedirect.findMany({
+            select: { id: true },
+        });
+        const redirectedIds = redirects.map((redirect) => redirect.id);
+        const entities = await this.prisma.entity.findMany({
+            where: redirectedIds.length === 0 ? undefined : { id: { notIn: redirectedIds } },
+            include: {
+                currentRevision: true,
+                aliases: { select: { name: true } },
+                storyLinks: { select: { id: true } },
+                fromRelations: { select: { id: true } },
+                toRelations: { select: { id: true } },
+            },
+        });
+        const items = entities
+            .filter((entity) => entity.currentRevision !== null)
+            .map((entity) => {
+                const summary: EntitySummary = {
+                    id: entity.id,
+                    revisionId: entity.currentRevision!.id,
+                    type: entity.currentRevision!.type,
+                    name: entity.currentRevision!.name,
+                    storyCount: entity.storyLinks.length,
+                    relationCount: entity.fromRelations.length + entity.toRelations.length,
+                    updatedAt: entity.updatedAt.toISOString(),
+                };
+                return {
+                    summary,
+                    aliases: entity.aliases.map((alias) => alias.name),
+                    updatedAtMs: entity.updatedAt.getTime(),
+                };
+            });
+        return buildEntityDedupCandidateList(items);
+    }
+
+    async mergeEntities(input: {
+        canonicalEntityId: string;
+        obsoleteEntityIds: readonly string[];
+        actor?: string | null;
+        reason?: string | null;
+    }): Promise<EntityDetail> {
+        const obsoleteEntityIds = [...new Set(input.obsoleteEntityIds)];
+        if (obsoleteEntityIds.length === 0) {
+            throw new EntityMergeConflictError("At least one obsoleteEntityId is required.");
+        }
+        if (obsoleteEntityIds.includes(input.canonicalEntityId)) {
+            throw new EntityMergeConflictError(`Cannot merge Entity into itself: ${input.canonicalEntityId}`);
+        }
+
+        await this.uow.run(async (txCtx) => {
+            const tx = requirePrismaTx(txCtx);
+            await this.assertNotMerged(input.canonicalEntityId, tx);
+            const canonicalEntity = await tx.entity.findUnique({
+                where: { id: input.canonicalEntityId },
+                include: {
+                    currentRevision: true,
+                    aliases: { select: { name: true } },
+                },
+            });
+            if (!canonicalEntity || !canonicalEntity.currentRevision) {
+                throw new EntityNotFoundError(input.canonicalEntityId);
+            }
+            const canonicalName = canonicalEntity.currentRevision.name;
+            const canonicalAliasSet = new Set(canonicalEntity.aliases.map((alias) => alias.name));
+
+            for (const obsoleteId of obsoleteEntityIds) {
+                await this.assertNotMerged(obsoleteId, tx);
+                const obsoleteEntity = await tx.entity.findUnique({
+                    where: { id: obsoleteId },
+                    include: {
+                        currentRevision: true,
+                        aliases: { select: { name: true } },
+                    },
+                });
+                if (!obsoleteEntity) {
+                    throw new EntityNotFoundError(obsoleteId);
+                }
+
+                await this.migrateObsoleteStoryLinks(tx, obsoleteId, input.canonicalEntityId);
+                await this.migrateObsoleteRelations(tx, obsoleteId, input.canonicalEntityId);
+                await this.mergeObsoleteAliases(
+                    tx,
+                    obsoleteId,
+                    obsoleteEntity.currentRevision?.name ?? null,
+                    obsoleteEntity.aliases.map((alias) => alias.name),
+                    input.canonicalEntityId,
+                    canonicalName,
+                    canonicalAliasSet,
+                );
+                await tx.entityRedirect.updateMany({
+                    where: { canonicalEntityId: obsoleteId },
+                    data: { canonicalEntityId: input.canonicalEntityId },
+                });
+                await tx.entityRedirect.create({
+                    data: { id: obsoleteId, canonicalEntityId: input.canonicalEntityId },
+                });
+            }
+
+            await this.domainEvents.append(txCtx, {
+                type: "entity.merged.v1",
+                aggregateType: "Entity",
+                aggregateId: input.canonicalEntityId,
+                payload: {
+                    canonicalEntityId: input.canonicalEntityId,
+                    obsoleteEntityIds,
+                    actor: input.actor ?? null,
+                    reason: input.reason ?? null,
+                },
+            });
+        });
+
+        const detail = await this.toEntityDetail(input.canonicalEntityId);
+        if (!detail) {
+            throw new EntityNotFoundError(input.canonicalEntityId);
+        }
+        return detail;
+    }
+
+    private async migrateObsoleteStoryLinks(
+        tx: Prisma.TransactionClient,
+        obsoleteId: string,
+        canonicalEntityId: string,
+    ): Promise<void> {
+        const obsoleteStoryLinks = await tx.storyEntity.findMany({
+            where: { entityId: obsoleteId },
+        });
+        for (const link of obsoleteStoryLinks) {
+            const existing = await tx.storyEntity.findUnique({
+                where: {
+                    storyId_entityId: {
+                        storyId: link.storyId,
+                        entityId: canonicalEntityId,
+                    },
+                },
+                select: { id: true },
+            });
+            if (!existing) {
+                await tx.storyEntity.update({
+                    where: { id: link.id },
+                    data: { entityId: canonicalEntityId },
+                });
+            } else {
+                await tx.storyEntity.delete({
+                    where: { id: link.id },
+                });
+            }
+        }
+    }
+
+    private async migrateObsoleteRelations(
+        tx: Prisma.TransactionClient,
+        obsoleteId: string,
+        canonicalEntityId: string,
+    ): Promise<void> {
+        const relations = await tx.entityRelation.findMany({
+            where: {
+                OR: [
+                    { fromEntityId: obsoleteId },
+                    { toEntityId: obsoleteId },
+                ],
+            },
+        });
+        for (const relation of relations) {
+            const newFrom = relation.fromEntityId === obsoleteId ? canonicalEntityId : relation.fromEntityId;
+            const newTo = relation.toEntityId === obsoleteId ? canonicalEntityId : relation.toEntityId;
+            if (newFrom === newTo) {
+                await tx.entityRelation.delete({ where: { id: relation.id } });
+                continue;
+            }
+            const existing = await tx.entityRelation.findUnique({
+                where: {
+                    fromEntityId_toEntityId_relationType: {
+                        fromEntityId: newFrom,
+                        toEntityId: newTo,
+                        relationType: relation.relationType,
+                    },
+                },
+                select: { id: true },
+            });
+            if (existing) {
+                await tx.entityRelation.delete({ where: { id: relation.id } });
+            } else {
+                await tx.entityRelation.update({
+                    where: { id: relation.id },
+                    data: { fromEntityId: newFrom, toEntityId: newTo },
+                });
+            }
+        }
+    }
+
+    private async mergeObsoleteAliases(
+        tx: Prisma.TransactionClient,
+        obsoleteId: string,
+        obsoleteName: string | null,
+        obsoleteAliasNames: readonly string[],
+        canonicalEntityId: string,
+        canonicalName: string,
+        canonicalAliasSet: Set<string>,
+    ): Promise<void> {
+        const candidates: string[] = [];
+        if (obsoleteName && obsoleteName !== canonicalName) {
+            candidates.push(obsoleteName);
+        }
+        for (const aliasName of obsoleteAliasNames) {
+            if (aliasName !== canonicalName) {
+                candidates.push(aliasName);
+            }
+        }
+        for (const candidate of candidates) {
+            if (canonicalAliasSet.has(candidate)) {
+                continue;
+            }
+            await tx.entityAlias.create({
+                data: { entityId: canonicalEntityId, name: candidate },
+            });
+            canonicalAliasSet.add(candidate);
+        }
+        await tx.entityAlias.deleteMany({
+            where: { entityId: obsoleteId },
+        });
     }
 
 }

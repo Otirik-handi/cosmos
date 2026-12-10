@@ -10,7 +10,7 @@ import type {
     SourceCheckpointOutput, SourceConfigProbeCommand, SourceSnapshot,
     StoryDetail, StoryUserStateMigrationResult, TopicDetail, TopicPage,
     UpdateCollectionPlanCommand, UpdateSourceCommand,
-    EntityDetail, EntityPage, LabelDetail, LabelItem, LabelList,
+    EntityDedupCandidateList, EntityDetail, EntityPage, LabelDetail, LabelItem, LabelList,
     CollectionDetail, CollectionList, CollectionSummary, FavoriteList,
     Annotation, AnnotationList, SavedView, SavedViewList,
     ReadStateList, ReadStatusFilter, StoryReadStateSnapshot, BatchMarkStoriesReadResult,
@@ -132,8 +132,8 @@ export interface CosmosRepository {
     getStorageStats(): Promise<StorageStats>;
     /** List database backups inside the data root (ADR-0019 / OPS-004). */
     listBackups(): Promise<readonly BackupSnapshot[]>;
-    /** Create a consistent SQLite backup and return its snapshot. */
-    createBackup(): Promise<BackupSnapshot>;
+    /** Create a consistent SQLite (+ optional Blob) backup and return its snapshot. */
+    createBackup(options?: { includeBlobs?: boolean }): Promise<BackupSnapshot>;
     /** Restore a backup over the current database (creates a pre-restore backup). */
     restoreBackup(backupId: string): Promise<void>;
     /** 用户真相对象的可带走副本（LIB-008 / OPS-004）；只读，不落盘。 */
@@ -498,6 +498,13 @@ export interface CosmosRepository {
         cursor?: string;
         limit: number;
     }): Promise<EntityPage>;
+    listEntityDedupCandidates(): Promise<EntityDedupCandidateList>;
+    mergeEntities(input: {
+        canonicalEntityId: string;
+        obsoleteEntityIds: readonly string[];
+        actor?: string | null;
+        reason?: string | null;
+    }): Promise<EntityDetail>;
     createLabel(input: {
         name: string;
     }): Promise<LabelItem>;

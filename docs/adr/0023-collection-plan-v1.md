@@ -100,3 +100,8 @@ v1 的完成定义 = expand + backfill + read switch + 产品面 + 验收。回�
 - AUT-004 的事件类触发开始接入计划（触发形态从 schedule／manual 扩展）——**已于 2026-09-22 触发并处理**：webhook 形态按 ADR [`0024`](0024-trigger-forms-v1.md) 落地，「一个计划可持有多个触发器」的模型由 ADR [`0025`](0025-multi-trigger-per-plan.md) 冻结；
 - 多用户或多租户出现，连接共享与计划权限需要新边界；
 - 迁移第 4 步（contract）准备执行，需要重新确认无消费者依赖来源上的旧字段。
+
+## 2026-12-10 增量演进注记
+
+- **Step 4 Contract 清理收口（触发 Revisit Gate「迁移第 4 步 contract」项）**：在独立 worktree `feat/phase2-closure` 落地第 54 号迁移 `20261210110000_collection_plan_contract_cleanup`，完成决策 4 所列的 Step 4（contract）阶段。
+- **Schema 与公开接口兼容**：删除 `SourceInstance.enabled`、`SourceInstance.connectionId`、`TriggerBinding.sourceId`、`Checkpoint.sourceInstanceId` 与 `ConnectionInstance.sources`，将 `TriggerBinding.planId` 和 `Checkpoint.planId` 收紧为 `NOT NULL`（保留 `SourceInstance.operationId` 与 `WorkflowRun.sourceInstanceId`）；`/sources` 公开接口保持向后兼容，从关联 `CollectionPlan` 投影 `enabled` 与 `connectionId`。

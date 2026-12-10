@@ -301,7 +301,6 @@ describe("CollectionPlan 与来源同批创建 (ADR-0023 决策 1)", () => {
             // ADR-0025：webhook 触发器是独立的行，而不是把 schedule 那行的 kind 改掉——
             // 后者会让这个计划的定时抓取静默停止。
             const webhookBinding = {
-                sourceId: source.id,
                 planId: source.planId,
                 kind: "webhook",
                 configJson: JSON.stringify({}),

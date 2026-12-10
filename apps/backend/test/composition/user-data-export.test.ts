@@ -160,7 +160,6 @@ async function seedStory(prisma: PrismaClient): Promise<void> {
             sourceDefinitionRef: "source.rss@1",
             operationId: "fetch",
             configJson: "{}",
-            enabled: true,
         },
     });
     await prisma.entry.create({

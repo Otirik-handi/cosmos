@@ -70,6 +70,7 @@ type	ContentRepresentationContract
 type	ContentSourceContract
 type	CosmosEventSource
 type	CreateAnnotationCommand
+type	CreateBackupCommand
 type	CreateBlockCommand
 type	CreateBoardCommand
 type	CreateCollectionCommand
@@ -95,6 +96,9 @@ type	DeepReadRequestHashInput
 type	DeleteSourceCommand
 type	DiscoveryChannel
 type	Entity
+type	EntityDedupCandidateGroup
+type	EntityDedupCandidateList
+type	EntityDedupMatchReason
 type	EntityDetail
 type	EntityLinkProvenance
 type	EntityPage
@@ -168,6 +172,7 @@ type	MediaRetryFetchOutput
 type	MediaRetryOutcomeContract
 type	MediaRetryPolicy
 type	MediaRetryPolicySnapshot
+type	MergeEntitiesCommand
 type	MergeStoriesCommand
 type	MergeTopicsCommand
 type	MigrateStoryUserStateCommand
@@ -431,6 +436,7 @@ value	contentSelectionCommandSchema
 value	contentSelectionResultSchema
 value	contentSourceSchema
 value	createAnnotationCommandSchema
+value	createBackupCommandSchema
 value	createBlockCommandSchema
 value	createBoardCommandSchema
 value	createCollectionCommandSchema
@@ -456,6 +462,9 @@ value	deepReadLimits
 value	deepReadRequestHashInputSchema
 value	deleteSourceCommandSchema
 value	discoveryChannelSchema
+value	entityDedupCandidateGroupSchema
+value	entityDedupCandidateListSchema
+value	entityDedupMatchReasonSchema
 value	entityDetailSchema
 value	entityLinkProvenanceSchema
 value	entityPageSchema
@@ -533,6 +542,7 @@ value	mediaRetryFetchOutputSchema
 value	mediaRetryOutcomeSchema
 value	mediaRetryPolicySchema
 value	mediaRetryPolicySnapshotSchema
+value	mergeEntitiesCommandSchema
 value	mergeStoriesCommandSchema
 value	mergeTopicsCommandSchema
 value	migrateStoryUserStateCommandSchema

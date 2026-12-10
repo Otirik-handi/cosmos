@@ -169,7 +169,7 @@ Story 调用费用的已接受目标与 conformance 留在 [API Draft](../api/00
 - **本地默认值：** `COSMOS_DATA_ROOT` 默认 `.cosmos`，Blob Root 默认 `.cosmos/blobs`；API 默认 `127.0.0.1:14310`，Worker Admin 默认 `127.0.0.1:9091`；Worker poll 默认 30,000 ms、lease 默认 120,000 ms。环境覆盖、取值范围和安全约束由相应组件 spec 详述。
 - **Catalog 边界：** Product API 只读取 manifest、schema 和 capability；executable Action/Connector 由 Worker 执行面加载。Source probe 可校验 manifest 与 config，但不能因为 probe 改写领域数据。
 - **日志边界：** `log.v1` 结构化记录传递 request/run/job/activity context；Secret、token、query、payload、正文和外部输出必须脱敏/截断。日志不是 Domain Event，也不是业务账本。
-- **Migration 顺序：** 权威 SQLite 迁移序列以 [`apps/backend/prisma/migrations/`](../../apps/backend/prisma/migrations/) 按时间戳目录名升序为准（共 52 个迁移，自 `20260808003247_phase1_foundation` 至 `20261209100000_workspace_custom_html_sandbox`）；组件 spec 只说明其拥有的模型和转移，不复制完整 SQL。
+- **Migration 顺序：** 权威 SQLite 迁移序列以 [`apps/backend/prisma/migrations/`](../../apps/backend/prisma/migrations/) 按时间戳目录名升序为准（共 54 个迁移，自 `20260808003247_phase1_foundation` 至 `20261210110000_collection_plan_contract_cleanup`）；组件 spec 只说明其拥有的模型和转移，不复制完整 SQL。
 
 ### 4.1 当前公开投影安全验收事实
 

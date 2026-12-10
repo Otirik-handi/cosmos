@@ -133,6 +133,8 @@ export class PrismaCosmosRepository implements CosmosRepository, StoryDeepReadSt
     addEntityAlias: CosmosRepository["addEntityAlias"] = (...a) => this.core.adapters.entities.addEntityAlias(...a);
     removeEntityAlias: CosmosRepository["removeEntityAlias"] = (...a) => this.core.adapters.entities.removeEntityAlias(...a);
     listEntities: CosmosRepository["listEntities"] = (...a) => this.core.adapters.entities.listEntities(...a);
+    listEntityDedupCandidates: CosmosRepository["listEntityDedupCandidates"] = () => this.core.adapters.entities.listDedupCandidates();
+    mergeEntities: CosmosRepository["mergeEntities"] = (...a) => this.core.adapters.entities.mergeEntities(...a);
     linkStoryEntity: CosmosRepository["linkStoryEntity"] = (...a) => this.core.adapters.entityLinks.linkStoryEntity(...a);
     unlinkStoryEntity: CosmosRepository["unlinkStoryEntity"] = (...a) => this.core.adapters.entityLinks.unlinkStoryEntity(...a);
     createEntityRelation: CosmosRepository["createEntityRelation"] = (...a) => this.core.adapters.entityLinks.createEntityRelation(...a);

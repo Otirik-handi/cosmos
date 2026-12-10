@@ -12,20 +12,14 @@ import {
 } from "@cosmos/api-views";
 import type { HttpCosmosClient } from "@cosmos/api-views";
 
+import {
+    describeBackupKind,
+    formatBackupDetails,
+    formatStorageBytes as formatBytes,
+} from "@/features/system/model/storage-backup";
+import { systemCopy } from "@/shared/copy/areas/system";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-
-function formatBytes(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    const units = ["KB", "MB", "GB"] as const;
-    let value = bytes;
-    let unit = "B";
-    for (const next of units) {
-        if (value < 1024) break;
-        value /= 1024;
-        unit = next;
-    }
-    return `${value.toFixed(value >= 10 || unit === "B" ? 0 : 1)} ${unit}`;
-}
 
 /**
  * 把导出件作为文件交给用户保存。文件名与 API 的 `Content-Disposition` 用同一约定
@@ -64,6 +58,7 @@ export function StoragePanel({ client }: StoragePanelProps) {
     const [namespaces, setNamespaces] = useState<readonly ConnectorStateNamespaceSummary[]>([]);
     const [state, setState] = useState<"loading" | "loaded" | "error">("loading");
     const [busy, setBusy] = useState(false);
+    const [includeBlobs, setIncludeBlobs] = useState(true);
     const [message, setMessage] = useState<string | null>(null);
     /** 空字符串 = 全部已归属；其余值是点名一个抽屉（未归属的只能这样导出）。 */
     const [exportNamespace, setExportNamespace] = useState("");
@@ -116,9 +111,9 @@ export function StoragePanel({ client }: StoragePanelProps) {
     const createBackup = (): void => {
         setBusy(true);
         setMessage(null);
-        client.createBackup()
-            .then(() => {
-                setMessage("已创建数据库备份。");
+        client.createBackup({ includeBlobs })
+            .then((created) => {
+                setMessage(created.includesBlobs ? systemCopy.backupCreatedFull : "已创建数据库备份。");
                 load();
             })
             .catch(() => setMessage("备份失败。"))
@@ -195,27 +190,55 @@ export function StoragePanel({ client }: StoragePanelProps) {
                 <li>缓存 <span className="float-right font-medium">{formatBytes(stats.cacheBytes)}</span></li>
                 <li>可清理媒体 <span className="float-right font-medium">{formatBytes(stats.categories.cleanable)}</span></li>
             </ul>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <input
+                        type="checkbox"
+                        checked={includeBlobs}
+                        disabled={busy}
+                        onChange={(event) => setIncludeBlobs(event.target.checked)}
+                    />
+                    <span>{systemCopy.includeBlobsLabel}</span>
+                </label>
                 <Button size="xs" variant="outline" disabled={busy} onClick={createBackup}>新建备份</Button>
                 <Button size="xs" variant="outline" disabled={busy} onClick={exportUserData}>导出用户数据</Button>
                 <span className="text-xs text-muted-foreground">{backups.length} 个备份</span>
             </div>
             {backups.length > 0 && (
                 <ul className="grid gap-1">
-                    {backups.map((backup) => (
-                        <li
-                            key={backup.id}
-                            className="flex items-center justify-between gap-2 rounded-sm border bg-card px-3 py-1.5 text-xs"
-                        >
-                            <span className="min-w-0 truncate">{backup.name}</span>
-                            <span className="flex shrink-0 items-center gap-2">
-                                <span className="text-muted-foreground">{formatBytes(backup.byteSize)}</span>
-                                <Button size="xs" variant="ghost" disabled={busy} onClick={() => restore(backup.id)}>
-                                    恢复
-                                </Button>
-                            </span>
-                        </li>
-                    ))}
+                    {backups.map((backup) => {
+                        const kind = describeBackupKind(backup);
+                        const details = formatBackupDetails(backup);
+                        return (
+                            <li
+                                key={backup.id}
+                                className="flex flex-col gap-1 rounded-sm border bg-card px-3 py-2 text-xs"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="flex min-w-0 items-center gap-2">
+                                        <span className="min-w-0 truncate font-medium">{backup.name}</span>
+                                        <Badge variant={kind.badgeVariant}>{kind.badgeLabel}</Badge>
+                                    </span>
+                                    <span className="flex shrink-0 items-center gap-2">
+                                        <span className="text-muted-foreground">{formatBytes(backup.byteSize)}</span>
+                                        <Button
+                                            size="xs"
+                                            variant="ghost"
+                                            disabled={busy}
+                                            title={kind.restoreHint}
+                                            onClick={() => restore(backup.id)}
+                                        >
+                                            恢复
+                                        </Button>
+                                    </span>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-muted-foreground">
+                                    <span>{`${details.databaseLabel} · ${details.blobLabel}`}</span>
+                                    <span>{kind.restoreHint}</span>
+                                </div>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
             <div className="flex flex-col gap-1.5 rounded-sm border bg-card px-3 py-2 text-xs">

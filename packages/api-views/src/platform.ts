@@ -34,16 +34,26 @@ export const storageStatsSchema = z.object({
 
 export type StorageStats = z.infer<typeof storageStatsSchema>;
 
-/** A database backup file inside the data root (ADR-0019 / OPS-004). */
+/** A backup snapshot inside the data root (ADR-0019 / OPS-004). */
 
 export const backupSnapshotSchema = z.object({
     id: z.string(),
     name: z.string(),
     byteSize: z.number().int().nonnegative(),
+    databaseBytes: z.number().int().nonnegative(),
+    blobBytes: z.number().int().nonnegative(),
+    blobFileCount: z.number().int().nonnegative(),
+    includesBlobs: z.boolean(),
     createdAt: z.string(),
 }).strict();
 
 export type BackupSnapshot = z.infer<typeof backupSnapshotSchema>;
+
+export const createBackupCommandSchema = z.object({
+    includeBlobs: z.boolean().optional(),
+}).strict();
+
+export type CreateBackupCommand = z.infer<typeof createBackupCommandSchema>;
 
 /**
  * 用户数据导出件（LIB-008 / OPS-004）：用户真相对象（ADR-0009/0010）的可带走副本。

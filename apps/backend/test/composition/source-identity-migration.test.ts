@@ -44,17 +44,17 @@ describe("Source identity migration", () => {
             const currentSchema = await createMigrationWorkspace(database.root, currentMigrations);
             database.deploy(currentSchema);
             const migrated = database.openClient();
-            const sources = await migrated.sourceInstance.findMany({
-                orderBy: { id: "asc" },
-                select: {
-                    id: true,
-                    kind: true,
-                    sourceDefinitionRef: true,
-                    operationId: true,
-                    enabled: true,
-                    revision: true,
-                },
-            });
+            const rawSources = await migrated.$queryRawUnsafe<readonly {
+                id: string;
+                kind: string;
+                sourceDefinitionRef: string;
+                operationId: string;
+                enabled: number | boolean;
+                revision: number;
+            }[]>(
+                `SELECT "id", "kind", "sourceDefinitionRef", "operationId", "enabled", "revision" FROM "SourceInstance" ORDER BY "id" ASC`,
+            );
+            const sources = rawSources.map((row) => ({ ...row, enabled: Boolean(row.enabled) }));
             await migrated.$disconnect();
 
             expect(sources).toEqual([

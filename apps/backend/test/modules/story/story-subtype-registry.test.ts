@@ -244,7 +244,6 @@ async function seedSourceAndEntries(
             sourceDefinitionRef: "source.rss@1",
             operationId: "fetch",
             configJson: "{}",
-            enabled: true,
         },
     });
     for (const entryId of entryIds) {

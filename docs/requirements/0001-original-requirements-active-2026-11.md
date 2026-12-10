@@ -1,14 +1,14 @@
 ---
 parent: docs/requirements/0001-original-requirements.md
 range: 2026-11 Task 42 收尾、Story Agent 超时/错误展示、仓库目录重构与重写定位
-sealed_at: —
+sealed_at: 2026-11-30
 tags: [original-requirements, task42, story-cost, e2e, agent-timeout, error-display, repo-layout, rewrite]
 tokens_est: 1182
 ---
 
 # 原始需求活跃分册：2026-11
 
-本册按时间追加用户原话，保留既有措辞；主入口见[原始需求记录](0001-original-requirements.md#分册索引)。本册尚未封口。
+本册按时间追加用户原话，保留既有措辞；主入口见[原始需求记录](0001-original-requirements.md#分册索引)。本册已于 2026-11-30 封口；2026-12 及后续补记见[2026-12 活跃分册](0001-original-requirements-active-2026-12.md)。
 
 ## 2026-11-11：Story 实际成本、E2E 与文档收尾
 
