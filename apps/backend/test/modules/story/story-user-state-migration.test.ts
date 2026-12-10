@@ -468,7 +468,6 @@ async function seedSplitFamily(
             sourceDefinitionRef: "source.rss@1",
             operationId: "fetch",
             configJson: "{}",
-            enabled: true,
         },
     });
     for (const [storyId, title] of [

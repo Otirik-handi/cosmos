@@ -60,10 +60,9 @@ describe("CollectionPlan backfill 迁移 (ADR-0023 决策 2)", () => {
             database.deploy(backfillSchema);
 
             const afterBackfill = database.openClient();
-            const backfilledSources = await afterBackfill.sourceInstance.findMany({
-                orderBy: { id: "asc" },
-                select: { id: true, configJson: true, connectionId: true },
-            });
+            const backfilledSources = await afterBackfill.$queryRawUnsafe<Array<{ id: string; configJson: string; connectionId: string | null }>>(
+                `SELECT "id", "configJson", "connectionId" FROM "SourceInstance" ORDER BY "id" ASC`,
+            );
             const backfilledRuns = await afterBackfill.$queryRawUnsafe<Array<{ id: string; planId: string | null }>>(
                 `SELECT "id", "planId" FROM "Run" ORDER BY "id" ASC`,
             );
@@ -82,8 +81,11 @@ describe("CollectionPlan backfill 迁移 (ADR-0023 决策 2)", () => {
             const plans = await migrated.collectionPlan.findMany({ orderBy: { id: "asc" } });
             const sources = await migrated.sourceInstance.findMany({
                 orderBy: { id: "asc" },
-                select: { id: true, configJson: true, connectionId: true },
+                select: { id: true, configJson: true },
             });
+            const sourceColumns = await migrated.$queryRawUnsafe<Array<{ name: string }>>(
+                `PRAGMA table_info("SourceInstance")`,
+            );
             const bindings = await migrated.triggerBinding.findMany({ orderBy: { id: "asc" } });
             const checkpoints = await migrated.checkpoint.findMany();
             const workflowRuns = await migrated.workflowRun.findMany();
@@ -124,7 +126,8 @@ describe("CollectionPlan backfill 迁移 (ADR-0023 决策 2)", () => {
                 .not.toHaveProperty("media");
             expect(JSON.parse(plans.find((plan) => plan.id === "plan:source-feed")?.mediaPolicyJson ?? "null"))
                 .toEqual({ images: "metadata_only" });
-            expect(sources.find((source) => source.id === "source-feed")?.connectionId).toBe("connection-1");
+            expect(sourceColumns.map((column) => column.name)).not.toContain("connectionId");
+            expect(sourceColumns.map((column) => column.name)).not.toContain("enabled");
         });
     });
 });

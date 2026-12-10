@@ -95,10 +95,10 @@ it("schedules by plan enabled state, not by the source row", async () => {
             { planId: created.planId, sourceId: created.id, intervalMs: 60_000 },
         ]);
 
-        // 来源行上的 enabled 列在读取切换后不再被读：即使它还是 0，计划启用就该调度。
-        await repository.prisma.sourceInstance.update({
-            where: { id: created.id },
-            data: { enabled: false },
+        // 第 4 步收口后 SourceInstance.enabled 已删除，启用状态唯一归属于 CollectionPlan。
+        await repository.updateSource(created.id, {
+            baseRevisionId: created.revisionId,
+            name: "Schedule gate fixture renamed",
         });
         await expect(repository.listScheduleTriggers()).resolves.toHaveLength(1);
     });

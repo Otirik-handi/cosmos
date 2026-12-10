@@ -39,7 +39,6 @@ export class PrismaCheckpointAdapter {
             await this.prisma.checkpoint.upsert({
                 where: { planId },
                 create: {
-                    sourceInstanceId: planId.replace(/^plan:/u, ""),
                     planId,
                     cursor,
                 },
@@ -130,7 +129,6 @@ export class PrismaCheckpointAdapter {
             } else {
                 await db.checkpoint.create({
                     data: {
-                        sourceInstanceId: input.planId.replace(/^plan:/u, ""),
                         planId: input.planId,
                         cursor: input.cursor,
                         revision: nextRevision,

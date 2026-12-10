@@ -322,7 +322,6 @@ import { createFixtureSource, withRepository } from "../fixtures/storage-index.f
                     sourceDefinitionRef: "source.fixture-rss@1",
                     operationId: "fetch",
                     configJson: "{}",
-                    enabled: true,
                     revision: 1,
                 },
             });

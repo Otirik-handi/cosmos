@@ -144,6 +144,7 @@ describe("PrismaCosmosRepository connections (ADR-0017)", () => {
 
             await repository.deleteConnection(connection.id);
             await expect(repository.getSource(source.id)).resolves.toMatchObject({ connectionId: null });
+            await expect(repository.getCollectionPlan(source.planId)).resolves.toMatchObject({ connectionId: null });
         });
     });
     it("deletes the stored secret bytes when the connection is removed (AUT-001)", async () => {

@@ -62,7 +62,6 @@ export class PrismaSourcesAdapter {
                     sourceDefinitionRef: manifest.ref,
                     operationId: input.operationId,
                     configJson: JSON.stringify(input.config),
-                    enabled: false,
                     revision: 1,
                 },
             });
@@ -80,7 +79,6 @@ export class PrismaSourcesAdapter {
             if (input.scheduleIntervalMs !== undefined) {
                 await db.triggerBinding.create({
                     data: {
-                        sourceId: created.id,
                         planId: plan.id,
                         kind: "schedule",
                         configJson: JSON.stringify({ intervalMs: input.scheduleIntervalMs }),
@@ -177,7 +175,7 @@ export class PrismaSourcesAdapter {
                 where: { sourceId: input.sourceId },
                 data: { enabled: false },
             });
-            await db.triggerBinding.deleteMany({ where: { sourceId: input.sourceId } });
+            await db.triggerBinding.deleteMany({ where: { plan: { sourceId: input.sourceId } } });
             await this.domainEvents.append(tx, {
                 type: "source.deleted.v1",
                 aggregateType: "SourceInstance",

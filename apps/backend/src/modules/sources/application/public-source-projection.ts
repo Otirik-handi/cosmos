@@ -32,7 +32,7 @@ export function toPublicSource(source: SourceSnapshot) {
         connectorId: source.connectorId,
         kind: source.kind,
         config: projectSourceConfig(source),
-        enabled: source.enabled,
+        enabled: source.enabled ?? false,
         mediaPolicy: source.mediaPolicy,
         knowledgePolicy: source.knowledgePolicy ?? null,
         revisionId: source.revisionId,
