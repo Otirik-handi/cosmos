@@ -193,6 +193,37 @@ export const removeEntityRelationCommandSchema = z.object({
 
 export type RemoveEntityRelationCommand = z.infer<typeof removeEntityRelationCommandSchema>;
 
+export const mergeEntitiesCommandSchema = z.object({
+    canonicalEntityId: z.string().trim().min(1).max(300),
+    obsoleteEntityIds: z.array(z.string().trim().min(1).max(300)).min(1).max(50),
+    actor: z.string().trim().min(1).max(100).nullish(),
+    reason: z.string().trim().min(1).max(1000).nullish(),
+});
+
+export type MergeEntitiesCommand = z.infer<typeof mergeEntitiesCommandSchema>;
+
+export const entityDedupMatchReasonSchema = z.enum([
+    "normalized_name",
+    "alias_overlap",
+]);
+
+export type EntityDedupMatchReason = z.infer<typeof entityDedupMatchReasonSchema>;
+
+export const entityDedupCandidateGroupSchema = z.object({
+    groupKey: z.string(),
+    type: z.string(),
+    matchReason: entityDedupMatchReasonSchema,
+    entities: entitySummarySchema.array().min(2),
+});
+
+export type EntityDedupCandidateGroup = z.infer<typeof entityDedupCandidateGroupSchema>;
+
+export const entityDedupCandidateListSchema = z.object({
+    items: entityDedupCandidateGroupSchema.array(),
+});
+
+export type EntityDedupCandidateList = z.infer<typeof entityDedupCandidateListSchema>;
+
 // ---------------------------------------------------------------------------
 // User organization v1 (sub-slice A: Label + Collection + Favorite) — ADR-0009
 // ---------------------------------------------------------------------------
