@@ -68,7 +68,7 @@ SQLite Prisma schema 是权威 durable truth。当前模型/关系的重建要�
 | `WorkspaceInputBinding` | `(workspaceId, targetType, targetId)` 唯一、isPrimaryAnchor、position、`(workspaceId, position)`/`(targetType, targetId)` 索引 | 级联到 Workspace；目标（topic/story/saved_view）不建外键 |
 | `WorkspaceArtifactRevision` | `(workspaceId, revision)` 唯一、`workflowRunId` 唯一、headline/renderMode（默认 `"report"`）/sectionsJson/可空 customPayloadJson/可空 htmlEntrySha256/inputJson/contentHash/producer/provider/model/usageJson/costJson | 第 52 号纯增量迁移 `20261209100000_workspace_custom_html_sandbox` 新增 `renderMode`、`customPayloadJson` 与 `htmlEntrySha256`（历史行零回填；`custom_html` 版本 `sectionsJson` 为 `"[]"` 并将 `htmlEntrySha256` 纳入 `contentHash`）；Workspace 与 WorkflowRun 外键均为 RESTRICT；不可变历史版本 |
 | `WorkspaceGenerationRequest` | `idempotencyKey` 唯一、requestHash、workspaceId、`workflowRunId` 唯一 | Workspace 与 WorkflowRun 外键均为 RESTRICT；永久幂等账本 |
-| `WorkspaceInteractionState` | `workspaceId` 主键、`schemaVersion`（默认 1）、`revision`（独立 CAS）、stateJson、updatedAt | 级联到 Workspace；独立于工作区元数据与报告版本持久化 |
+| `WorkspaceInteractionState` | `workspaceId` 主键、`schemaVersion`（默认 1）、`revision`（独立 CAS）、stateJson（`{ notes, checklist, customState }`）、updatedAt | 级联到 Workspace；独立于工作区元数据与报告版本持久化；更新省略 `customState` 时同事务保留既有值，旧行缺该键默认回退 `{}`（零迁移，ADR-0038） |
 | `WorkflowRun`/`WorkflowCompletion` | 同库存在，但 kernel state、Run lease、Activity Completion 字段由后续 Host specs 拥有；`WorkflowRun` 新增 `activeWorkspaces`/`workspaceArtifactRevision`/`workspaceGenerationRequest` 三条只读反向关联 | 本组件不定义其状态机 |
 
 `entry_search` 不是 Prisma model，而是在 `initialize()` 中创建的 FTS5 virtual table，当前写入列为 `entry_id`、`title`、`content_text`。
