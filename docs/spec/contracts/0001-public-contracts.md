@@ -93,6 +93,14 @@
 - **既有读投影、查询与看板扩展**：`feedItemSchema`、`storyDetailSchema`、`topicMemberSchema` 与 `collectionDetailSchema.stories[i]` 增加可选 `readState`；`savedViewSchema`、`savedViewConditionsSchema`、`feedQuerySchema` 与 `searchQuerySchema` 增加可选 `readStatus`；`blockConfigSchemas.feed` 严格支持可选 `readStatus`；`migrateStoryUserStateCommandSchema` 增加 `readState`（默认 `false`）及结果字段 `readState`；`userDataExportSchema` 增加 `counts.readStates` 与 `data.readStates`。
 - **HTTP 客户端扩展**：`ContentClient.feed`/`search` 透传 `readStatus` 查询参数；`OrganizationClient` 新增 `listReadStates`、`markStoryRead`、`markStoryUnread` 与 `batchMarkStoriesRead`。
 
+## Agent Session 与 Web Chat v1 当前合同补充
+
+本节补充 Phase 3 切片 A2（[ADR-0039](../../adr/0039-agent-session-web-chat-v1.md)）新增的会话合同与 `agent.invoke@2` 多轮工具消息扩展（源码位于 `packages/api-views/src/{agent,conversation,http/client-conversations}.ts`，公共导出面由 `packages/api-views/entry-surface.txt` 冻结至 776 项导出）：
+
+- **原生工具调用消息扩展（`agent.ts`）**：`agentInvocationToolCallSchema` 增加可选 `id`（`toolCallId`）；`agentInvocationMessageSchema` 增加可选 `toolCallId` 与 `toolCalls`（向后兼容旧调用方）。
+- **会话边界常量（`conversationLimits`）**：标题 ≤160 字符、单条消息 ≤8,000 字符、会话列表 ≤100、消息分页默认 50 / 上限 100、上下文窗口 ≤16 条 / 24,000 字符、单轮最多 6 轮工具思考 / 每轮 4 次 / 全轮 12 次工具调用 / 单次工具输出 6,000 字符 / 累计工具上下文 48,000 字符、每条回复 ≤30 条核验引用、`maxOutputTokens: 4,096`。
+- **会话/消息/轮次与命令（`conversation.ts`）**：`AgentMessageCitation`（`story | entry | topic | workspace | entity`）、`AgentToolTraceStep`、`AgentMessage`、`AgentConversationTurn`（复用 `deepReadErrorCodeSchema` 白名单失败码）、`AgentConversationSummary`/`Detail`/`List`、`AgentMessagePage`；strict 命令 `CreateAgentConversationCommand`、`UpdateAgentConversationCommand`（`expectedRevision` CAS，至少提供 `title` 或 `modelId`）、`SendAgentMessageCommand`（`SendAgentMessageResponse`）、`AgentConversationCommandAck`。测试锚点：`packages/api-views/test/{conversation,entry-contract}.test.ts`、`packages/api-views/test/http/client-conversations.test.ts`。
+
 ## 非目标/边界
 
 - 不把 ActionDefinition 当作可传输 manifest；executable Zod schema 不能进入 Descriptor、Workflow JSON、Catalog 或 SSE。

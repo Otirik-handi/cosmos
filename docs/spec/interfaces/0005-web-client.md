@@ -9,7 +9,7 @@ Task 35 的前端重做；含 Phase 1 采集链路、Phase 2 组织/看板浏览
 
 ## 最后更新
 
-2026-12-10（Workspace `custom` HTML 沙箱写回 Bridge v2：`model/custom-html-sandbox-bridge.ts` 注入每挂载随机 token 闭包隔离的冻结 `window.cosmosBridge` v1，支持独立 `customState` 受限写回、10 次/10 秒限流、单飞互斥、不覆写宿主草稿、历史版本只读与宿主「重置页面状态」确认弹窗；`sandbox="allow-scripts"`、严格零网络 CSP 与首页看板 0 `iframe` 保持不变）。
+2026-12-10（Agent Session 与 Web Chat v1：侧栏「内容」组新增「对话」`/chat` 共 11 项并补齐矮屏滚动保护，`features/chat/` 提供会话列表、模型切换、步骤级实时进度、可折叠工具轨迹、经核验的可点击站内引用与「停止生成」，`LiveProvider` 新增 `"conversations"` SSE 主题）。
 
 ## 组件定位
 
@@ -143,6 +143,12 @@ Story 失败使用稳定错误码映射固定中文指导：超时、凭证、�
 - **信息库与检索（`/library`）**：新增 4 态阅读状态筛选下拉与筛选 chip、支持在 `SavedView` 中保存/应用 `readStatus`、提供「本页全部标为已读」批量操作按钮、每张卡片展示 `ReadStateBadge` 与快捷切换，并订阅 `"read-states"` 主题自动刷新。
 - **首页看板（`/`）、专题（`/topics/[id]`）与整理页（`/organize`）**：看板 `feed` 区块支持直接配置或继承 `SavedView.readStatus` 并渲染 `ReadStateBadge`（`hideWhenRead`），`collection` 区块渲染 `ReadStateBadge`（`hideWhenRead`）并随 `"read-states"` 刷新；专题详情成员提供可点击链接与 `ReadStateBadge`；整理页 `SavedView` 条件摘要展示 `readStatus` 且展开的收藏夹随 `"read-states"` 刷新。
 - **验证锚点**：Playwright 浏览器规范 `apps/web/test/browser/{read-state-loop,story-reading,home-board,source-lifecycle-and-search-filters,user-data-export}.spec.ts`。
+
+## Agent Session 与 Web Chat v1 Web 行为补充
+
+- **路由与导航**：`side-nav.tsx` 在 `/workspaces` 后新增「对话」（`/chat`，总计 11 项）并为 `<nav>` 补齐 `max-h-[calc(100vh-7rem)] overflow-y-auto` 矮屏保护；新增路由薄壳 `(shell)/chat/page.tsx` 与 `(shell)/chat/[id]/page.tsx`（≤40 行），全部文案收敛于 `apps/web/src/shared/copy/areas/chat.ts`（0 禁用词、0 内联中文）。
+- **对话工作台（`apps/web/src/features/chat/`）**：左侧会话栏支持新建、切换、弹窗重命名（CAS）与 `AlertDialog` 二次确认删除；右侧消息区支持模型选择、纯 React 安全分段渲染（0 `dangerouslySetInnerHTML`）、可折叠检索工具轨迹（`<details>`）、经服务端核验的可点击站内引用链接（直达 `/stories/:id`、`/topics/:id`、`/workspaces/:id`、`/entities/:id`）、累计 Token/费用统计、步骤级实时进度与「停止生成」取消按钮；`LiveProvider` 新增 `"conversations"` 主题映射 4 类 `agent_conversation.*.v1` 事件，活动轮次辅以 1500ms 兜底轮询。
+- **验证锚点**：`apps/web/test/features/chat/{model/chat-helpers,view/chat-thread}.test.ts` 与浏览器端到端 `apps/web/test/browser/{agent-chat-loop,layout-and-budget}.spec.ts`。
 
 ## 非目标/边界
 

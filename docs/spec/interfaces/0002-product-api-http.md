@@ -145,6 +145,21 @@ Story 阅读状态追踪 `ReadState` v1 沿用既有 `organize` 模块的 `Organ
 - **查询与保存视图**：`GET /feed` 与 `GET /search` 支持 4 态 `readStatus` SQL 过滤并批量投影 `readState`；`SavedView` 持久化可空 `readStatus`（`workspaces` 同步透传 `saved_view.readStatus`）。
 - **Merge / Split 与导出**：Story Merge（`story-organization-writer.ts`）中未读 canonical 继承被合并 Story 的 `StoryReadState`（自然投影为 `updated`，发出 `read_state.merged.v1` `mode: "moved"`），已读 canonical 保留原记录并清理旧记录（`mode: "deduped"`）；Story Split（`POST /stories/:storyId/user-state-migrations`）支持可选 `readState: true`（`moved`/`deduped`，支持撤销还原）。`GET /exports/user-data` 增补 `counts.readStates`、`data.readStates`（第 8 类用户真相）及悬空 `storyId` 目标解析。
 
+## Agent Session 与 Web Chat v1 路由补充
+
+Knowledge Manager 多轮对话由第 14 业务模块 `apps/backend/src/modules/conversations/` 的 `ConversationsController` 提供 8 条路由（全站控制器由 19 增至 20，均登记于 `POST_TASK44_ADDED_ROUTES`）：
+
+| 方法与路径（均在 `/api/v1` 下） | 输入与响应 |
+| --- | --- |
+| `GET /agent-conversations` | 可选 query `limit`（1–100）；返回未软删会话 200 `AgentConversationList`。 |
+| `POST /agent-conversations` | strict `CreateAgentConversationCommand`（可选 `title`/`modelId`），201 `AgentConversationDetail`。 |
+| `GET /agent-conversations/:conversationId` | 返回 200 `AgentConversationDetail`（含最近消息、`activeTurn`/`latestTurn` 与累计用量费用）；缺失 404。 |
+| `PATCH /agent-conversations/:conversationId` | strict `UpdateAgentConversationCommand`（`expectedRevision` CAS），200 `AgentConversationDetail`；冲突 409。 |
+| `POST /agent-conversations/:conversationId/removals` | 软删会话（200 `AgentConversationCommandAck`）；存在未终态 `activeRunId` 返回 409。 |
+| `GET /agent-conversations/:conversationId/messages` | 可选 `limit`/`beforeSequence`，返回 200 `AgentMessagePage`（按 `sequence` 升序）。 |
+| `POST /agent-conversations/:conversationId/messages` | 必需 `Idempotency-Key` 与 strict `SendAgentMessageCommand`；缺有效模型 400 `invalid_configuration`，同会话槽位占用或同键异 hash 409；成功返回 202 `SendAgentMessageResponse` 并入队 `cosmos.agent-chat@1`。 |
+| `POST /agent-conversations/:conversationId/cancellations` | 单事务租约 fence 取消活动轮次并释放 `activeRunId`，返回 200 `AgentConversationTurn`（`cancelled`）。 |
+
 ## 非目标/边界
 
 - `docs/api/0002-product-service-api.md` 与 `0003-product-dtos.md` 中标为 Draft/Planned/

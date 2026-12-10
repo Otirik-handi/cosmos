@@ -81,6 +81,12 @@ Web 页面读取 Feed/Source/Health、触发 Source 操作或订阅 SSE，或 No
 
 同时 `createBoardBlock` 支持 `type: "workspace-list"`（`{ limit? }`），`pinSpotlight` 支持 `targetType: "workspace"`。
 
+## Agent Session 与 Web Chat v1 方法
+
+`ConversationsClient`（继承自 `WorkspacesClient` 并由 `HttpCosmosClient` 继承，见 `packages/api-views/src/http/client-conversations.ts`，测试见 `packages/api-views/test/http/client-conversations.test.ts`）提供 8 个会话方法：
+- `listAgentConversations(query?)`（`GET /api/v1/agent-conversations`）、`createAgentConversation(input?)`（`POST`）、`getAgentConversation(id)`（`GET /:id`）、`updateAgentConversation(id, input)`（`PATCH /:id`）、`deleteAgentConversation(id)`（`POST /:id/removals`）；
+- `listAgentMessages(id, query?)`（`GET /:id/messages`）、`sendAgentMessage(id, input, idempotencyKey?)`（`POST /:id/messages`，透传 `idempotency-key`）、`cancelAgentConversation(id)`（`POST /:id/cancellations`）。
+
 ## 概念与定义
 
 - **HttpCosmosClient**：构造时固定 base URL、fetcher 和 EventSource factory 的客户端实例。

@@ -1,5 +1,7 @@
 # Cosmos Project Status
 
+> P3-A2 Agent Session 与 Knowledge Manager Web Chat v1（2026-12-10，独立 worktree `feat/agent-session-web-chat-v1` 交付，迁移 #55 `20261210120000_agent_conversations_v1`；[ADR-0039](../adr/0039-agent-session-web-chat-v1.md)，提案 [agent-session-web-chat-v1](../proposals/agent-session-web-chat-v1.md)）：沿用 `pi-ai`（`agent.invoke@2` 原生 `toolCallId`/`toolResult` 映射）与 3 张增量会话表（`AgentConversation`/`AgentMessage`/`AgentConversationTurn`），新增第 14 无环模块 `conversations`（全站 20 控制器，+8 路由 `/api/v1/agent-conversations*`，`@cosmos/api-views` 735→776）；严守 API 不调模型红线，由 Worker 耐久工作流 `cosmos.agent-chat@1` 执行 7 组纯只读知识库工具多步循环（同时覆盖 FTS 与改名后 Story 标题、步骤级进度经 `"conversations"` SSE 推送、租约 fence 取消、服务端引用白名单防伪造）；Web 新增 `/chat` 页面与左侧栏 11 项矮屏保护。worktree 实测通过：`db:validate`/`db:generate`、范围单测与迁移回归 23 文件 / 67 用例、`typecheck`、`lint:web`（0 error）、4 项边界门禁、`build`、Playwright `agent-chat-loop.spec.ts` + `layout-and-budget.spec.ts`（11/11）+ `workspace-custom-html-sandbox.spec.ts`、`docs:check` 与文档/代码体积门禁；未运行全仓 `test`/`test:acceptance`/`test:e2e`/`test:docker`/真实 Provider。
+
 > P3-A1 Workspace `custom` HTML 沙箱写回 Bridge v2（2026-12-10，独立 worktree `feat/workspace-custom-html-bridge-v2` 交付，零 Prisma 迁移、零新增路由；[ADR-0038](../adr/0038-workspace-custom-html-bridge-v2.md)，提案 [workspace-custom-html-bridge-v2](../proposals/workspace-custom-html-bridge-v2.md)）：承接 ADR-0037 Revisit Gate #2，不放松 `sandbox="allow-scripts"` 与严格零网络 CSP，在 `WorkspaceInteractionState.stateJson` 增独立纯 JSON `customState` 槽位（深度 ≤6 / 键数 ≤200 / UTF-8 ≤64 KiB / 禁原型键，`@cosmos/api-views` 732→735）；后端同事务保留未传 `customState` 并支持显式 `{}` 清空；Web 注入每挂载随机 token 闭包隔离的冻结 `window.cosmosBridge` v1（`getState`/`setState`/`onStateChange`、10/10s 限流、单飞互斥、不覆写宿主草稿、历史版本只读 0 `PUT`、宿主「重置页面状态」二次确认弹窗）。worktree 实测通过：`build:api-views`、范围单测 9 文件 / 59 用例、`typecheck`、`lint:web`（0 error）、4 项边界门禁、`db:validate`、`build` 及 Playwright `workspace-custom-html-sandbox.spec.ts` + `workspace-loop.spec.ts`（2/2）；未运行全仓 `test`/`test:acceptance`/`test:e2e`/`test:docker`。
 
 > P2 Phase 0 文档债务对齐与 Phase 2 三项遗留收口（2026-12-10，独立 worktree `feat/phase2-closure` 交付，迁移 #53 `20261210100000_entity_redirect`、#54 `20261210110000_collection_plan_contract_cleanup`；[ADR-0019](../adr/0019-ops-storage-v1.md)、[ADR-0008](../adr/0008-entity-relation-v1.md)、[ADR-0023](../adr/0023-collection-plan-v1.md)）：完成 Phase 0 文档债务对齐，并收口三项 Phase 2 遗留——① **OPS-004 Blob 目录备份**：`POST /backups` 默认目录快照 `backup-<ts>/`（`cosmos.sqlite` + `blobs/` + `manifest.json`，支持 `{ includeBlobs: false }`），`backupSnapshotSchema` 扩 `databaseBytes`/`blobBytes`/`blobFileCount`/`includesBlobs`，含 Blob 恢复 staging 原子切换并失败回滚、旧 `.sqlite`/纯库恢复保 `blobs/`，恢复前统一生成含 Blob `pre-restore-<ts>/`，Web 存储面板同步升级；② **ORG-003 Entity 合并去重**：新增 `GET /api/v1/entities/dedup-candidates` 与 `POST /api/v1/entities/merges`（路由 +2），同类型并查集候选（`normalized_name`/`alias_overlap`），手动跨类型单事务合并去重 `StoryEntity`/`EntityRelation`、合并别名并保历史 `EntityRevision`、写 `EntityRedirect` 扁平化链与 `entity.merged.v1`（旧 ID 读跳转/写 409），Web 补齐候选与合并入口；③ **AUT-010 Step 4 Contract 清理**：删 `SourceInstance.enabled`/`connectionId`、`TriggerBinding.sourceId`、`Checkpoint.sourceInstanceId` 与 `ConnectionInstance.sources`，收紧 `TriggerBinding.planId`/`Checkpoint.planId` 为 `NOT NULL`（保留 `SourceInstance.operationId` 与 `WorkflowRun.sourceInstanceId`，`/sources` 兼容投影）；`@cosmos/api-views` 导出 722→732 项（+10）。验证结果以当前 worktree 实测为准。
@@ -43,20 +45,20 @@ Source 按 `sourceDefinitionRef + operationId + config` 创建为停用状态，
 
 ## 当前下一步
 
-**当前状态（2026-12-10）**：Task 35–44、运行底座三修复（`e5a70dc`）、Phase 3 产物与 Agent 控制闭环（`3ef0985`）、采集后自动理解（`d83cef0`）、持续专题工作区 `Workspace` v1、P1 `ReadState` v1、P2 后端遗留双轨清理、P0 工作区定时自动刷新 `Workspace Auto-Refresh` v1、P1 `SecretStore` 静态加密加固 v1、P0 Issue #12（AIHOT 域名迁移）、P1 Workspace `custom` HTML 安全沙箱 v1、Phase 2 三项遗留收口及 Phase 3 切片 A1（Workspace `custom` HTML 沙箱写回 Bridge v2）均已落地（历史补记见 [history-2026-11-completed-tasks.md](history/history-2026-11-completed-tasks.md) 与 [history-2026-12-completed.md](history/history-2026-12-completed.md)）。仍然有效的约束：
+**当前状态（2026-12-10）**：Task 35–44、运行底座三修复（`e5a70dc`）、Phase 3 产物与 Agent 控制闭环（`3ef0985`）、采集后自动理解（`d83cef0`）、持续专题工作区 `Workspace` v1、P1 `ReadState` v1、P2 后端遗留双轨清理、P0 工作区定时自动刷新 `Workspace Auto-Refresh` v1、P1 `SecretStore` 静态加密加固 v1、P0 Issue #12（AIHOT 域名迁移）、P1 Workspace `custom` HTML 安全沙箱 v1、Phase 2 三项遗留收口及 Phase 3 切片 A1（Bridge v2）与 A2（Agent Session / Web Chat v1）均已落地（历史补记见 [history-2026-11-completed-tasks.md](history/history-2026-11-completed-tasks.md)、[history-2026-12-completed.md](history/history-2026-12-completed.md) 与 [history-2026-12-mid.md](history/history-2026-12-mid.md)）。仍然有效的约束：
 
 - 右栏 240 px 下限与首屏预算约束保留；组件文案迁移仍剩基线存量（`inline-copy-baseline.json`，只减不增）。
 - Provider 删除为同步 204，有子模型则拒绝，默认 ID 不保护模型删除；默认库升级、真实公网外呼与生产部署未验。
 - Task 40 独立 Worker 真实 HTTPS 组合、执行中崩溃与长压属范围外补强，未验。
 
-下一步（已确认优先级——路线 A，继续补全 Phase 3 核心体验）：推进切片 A2（Agent Session / Knowledge Manager Web Chat）及按需扩展多文件页面包（`renderMode = "bundle"`）；真实 Provider 外呼与生产部署验收按需穿插。
+下一步（路线 A 演进方向）：按需推进 Web Chat 受控写操作工具、多文件页面包（`renderMode = "bundle"`）、外部 `neuro-agent-harness` / `nb-memory` 接入，以及真实 Provider 外呼与生产部署验收。
 **2026-09-18 复核与 Phase 2 收口（2026-09-15–24）**：完整记录已移入 [`history-2026-09-5.md`](history/history-2026-09-5.md) 与 [`history-2026-09-4.md`](history/history-2026-09-4.md)。仍开着的项：
 
 - 批注正文字符级锚点；代码行数治理（`product-fixtures.tsx` 1192 行待组件实验室重做，其余在基线内）。
 - 搜索 FTS5 语法字符全当字面文本处理（`04ecbfc`，按空白切词短语 AND）。
 - **已知不稳定用例**：见[台账](../testing/known-unstable-cases.md)；Task 30/34 已修 Feed 竞态与排查 SQLite 锁；移动端 390px 断言继续暂停。
 - ING-009 后置项（历史媒体回填、音视频下载实体、单条目上限、默认值 env 化）与 Phase 1 后置债（发布部署、长时抓取、非 Windows smoke、长时恢复）按既定划线保留。
-- 服务端相关排序与批注 Artifact 目标留待后续；Phase 3 入口由 `agent-invocation-v1` / [ADR-0030](../adr/0030-agent-invocation-v1.md) / Task 38 & 39 交付，当前仍未实现 `neuro-agent-harness`、`nb-memory` 与 Agent Session 模型。
+- 服务端相关排序与批注 Artifact 目标留待后续；Phase 3 入口由 `agent-invocation-v1` / [ADR-0030](../adr/0030-agent-invocation-v1.md) 与 Agent Session / Web Chat v1（[ADR-0039](../adr/0039-agent-session-web-chat-v1.md)）交付，当前仍未接入外部 `neuro-agent-harness` 与 `nb-memory`。
 ## 当前架构基线
 
 以下是 v0.21 的 Phase 0/Phase 1B/1C 基线；后续需求仍可通过记录理由调整：
