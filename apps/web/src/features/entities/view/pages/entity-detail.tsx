@@ -2,6 +2,7 @@
 
 import { RefreshCcw } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { EntityRelationType } from "@cosmos/api-views";
@@ -17,10 +18,13 @@ import { useLiveTopic } from "@/shared/shell/live-provider";
 import { PageBanners } from "@/shared/shell/page-banners";
 import { Button } from "@/shared/ui/button";
 import { messages } from "@/shared/copy/messages";
+import { entityMergeCopy } from "@/shared/copy/areas/entities";
+import type { EntityMergePlan } from "@/features/entities/model/entity-merge";
 
 import { AliasSection } from "@/features/entities/view/detail/alias-section";
 import { RelationSection } from "@/features/entities/view/detail/relation-section";
 import { StoryLinkSection } from "@/features/entities/view/detail/story-link-section";
+import { MergeSection } from "@/features/entities/view/detail/merge-section";
 
 /*
  * Entity 详情（`/entities/:id`）：别名增删、与另一个 Entity 的类型化关系增删、
@@ -33,6 +37,7 @@ import { StoryLinkSection } from "@/features/entities/view/detail/story-link-sec
  * 已知缺口：改名与改类型（`POST /entities/:id/revisions`）不在这一页，切片范围只要求上面三件事。
  */
 export function EntityDetailView({ entityId }: { entityId: string }) {
+    const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [missing, setMissing] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -49,6 +54,7 @@ export function EntityDetailView({ entityId }: { entityId: string }) {
         entities,
         entity,
         loadEntities,
+        mergeEntities,
         removeEntityAliasPage,
         removeRelationFromEntityPage,
         setEntity,
@@ -62,6 +68,9 @@ export function EntityDetailView({ entityId }: { entityId: string }) {
     const load = useCallback(async (): Promise<void> => {
         try {
             const detail = await client.entity(entityId);
+            if (detail.entity.id !== entityId) {
+                router.replace(`/entities/${encodeURIComponent(detail.entity.id)}`);
+            }
             setEntity(detail);
             setMissing(false);
             setError(null);
@@ -76,7 +85,7 @@ export function EntityDetailView({ entityId }: { entityId: string }) {
         } finally {
             setLoading(false);
         }
-    }, [entityId, setEntity]);
+    }, [entityId, router, setEntity]);
 
     useEffect(() => {
         // load 的第一次写状态在 await 之后，首帧不会同步级联渲染；规则不跨 async 边界判断。
@@ -147,11 +156,18 @@ export function EntityDetailView({ entityId }: { entityId: string }) {
         [names],
     );
 
+    const canonicalEntityId = entity?.entity.id ?? entityId;
+
     const relationCandidates = useMemo(
         () => entities
-            .filter((item) => item.id !== entityId)
+            .filter((item) => item.id !== canonicalEntityId)
             .map((item) => ({ id: item.id, name: item.name })),
-        [entities, entityId],
+        [canonicalEntityId, entities],
+    );
+
+    const mergeCandidates = useMemo(
+        () => (entity === null ? [] : entities.filter((item) => item.id !== entity.entity.id)),
+        [entities, entity],
     );
 
     /** 写动作的统一收尾：回执进 toast、失败进错误横幅，返回是否成功给表单决定要不要清空输入。 */
@@ -190,7 +206,7 @@ export function EntityDetailView({ entityId }: { entityId: string }) {
         toEntityId: string;
         relationType: string;
     }): Promise<boolean> => {
-        const counterpartId = relation.fromEntityId === entityId
+        const counterpartId = relation.fromEntityId === canonicalEntityId
             ? relation.toEntityId
             : relation.fromEntityId;
         return runAction(
@@ -204,6 +220,39 @@ export function EntityDetailView({ entityId }: { entityId: string }) {
             () => unlinkStoryFromEntityPage(storyId),
             messages.notices.entity.storyUnlinked(title),
         );
+
+    const mergeEntity = async (plan: EntityMergePlan): Promise<boolean> => {
+        setPending(true);
+        setError(null);
+        try {
+            await mergeEntities({
+                canonicalEntityId: plan.canonicalEntityId,
+                obsoleteEntityIds: [...plan.obsoleteEntityIds],
+            });
+            if (plan.mergedIntoOther) {
+                showNotice(
+                    entityMergeCopy.detailMerge.mergedIntoTargetNotice(
+                        plan.obsoleteName,
+                        plan.canonicalName,
+                    ),
+                );
+                router.replace(`/entities/${encodeURIComponent(plan.canonicalEntityId)}`);
+            } else {
+                showNotice(
+                    entityMergeCopy.detailMerge.mergedIntoCurrentNotice(
+                        plan.obsoleteName,
+                        plan.canonicalName,
+                    ),
+                );
+            }
+            return true;
+        } catch (caught) {
+            setError(readError(caught));
+            return false;
+        } finally {
+            setPending(false);
+        }
+    };
 
     const refresh = (): void => {
         setLoading(true);
@@ -281,12 +330,22 @@ export function EntityDetailView({ entityId }: { entityId: string }) {
                         onCreate={createRelation}
                         onRemove={removeRelation}
                         relations={entity.relations}
-                        selfId={entityId}
+                        selfId={canonicalEntityId}
                     />
                     <StoryLinkSection
                         busy={pending}
                         links={entity.stories}
                         onUnlink={unlinkStory}
+                    />
+                    <MergeSection
+                        busy={pending}
+                        candidates={mergeCandidates}
+                        currentEntity={{
+                            id: entity.entity.id,
+                            name: entity.entity.name,
+                            type: entity.entity.type,
+                        }}
+                        onMerge={mergeEntity}
                     />
                 </>
             )}

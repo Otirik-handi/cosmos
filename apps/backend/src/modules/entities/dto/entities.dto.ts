@@ -2,6 +2,7 @@ import {
     addEntityAliasCommandSchema,
     createEntityCommandSchema,
     createEntityRelationCommandSchema,
+    mergeEntitiesCommandSchema,
     linkStoryEntityCommandSchema,
     removeEntityAliasCommandSchema,
     removeEntityRelationCommandSchema,
@@ -10,6 +11,7 @@ import {
     type AddEntityAliasCommand,
     type CreateEntityCommand,
     type CreateEntityRelationCommand,
+    type MergeEntitiesCommand,
     type LinkStoryEntityCommand,
     type RemoveEntityAliasCommand,
     type RemoveEntityRelationCommand,
@@ -26,12 +28,14 @@ export const linkStoryEntityPipe = new SchemaPipe<LinkStoryEntityCommand>(linkSt
 export const unlinkStoryEntityPipe = new SchemaPipe<UnlinkStoryEntityCommand>(unlinkStoryEntityCommandSchema);
 export const createEntityRelationPipe = new SchemaPipe<CreateEntityRelationCommand>(createEntityRelationCommandSchema);
 export const removeEntityRelationPipe = new SchemaPipe<RemoveEntityRelationCommand>(removeEntityRelationCommandSchema);
+export const mergeEntitiesPipe = new SchemaPipe<MergeEntitiesCommand>(mergeEntitiesCommandSchema);
 
 export type {
     AddEntityAliasCommand,
     CreateEntityCommand,
     CreateEntityRelationCommand,
     LinkStoryEntityCommand,
+    MergeEntitiesCommand,
     RemoveEntityAliasCommand,
     RemoveEntityRelationCommand,
     UnlinkStoryEntityCommand,

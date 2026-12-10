@@ -1,4 +1,4 @@
-import type { EntityDetail, EntityPage } from "@cosmos/api-views";
+import type { EntityDedupCandidateList, EntityDetail, EntityPage } from "@cosmos/api-views";
 import type { EntityRelationType, EntityType } from "../../../shared/primitives/index.js";
 
 export interface EntitiesHttpPort {
@@ -65,4 +65,11 @@ export interface EntitiesHttpPort {
         actor?: string | null;
         reason?: string | null;
     }): Promise<EntityDetail | null>;
+    listDedupCandidates(): Promise<EntityDedupCandidateList>;
+    mergeEntities(input: {
+        canonicalEntityId: string;
+        obsoleteEntityIds: readonly string[];
+        actor?: string | null;
+        reason?: string | null;
+    }): Promise<EntityDetail>;
 }

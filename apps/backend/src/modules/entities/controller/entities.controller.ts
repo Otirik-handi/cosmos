@@ -7,6 +7,7 @@ import {
     createEntityPipe,
     createEntityRelationPipe,
     linkStoryEntityPipe,
+    mergeEntitiesPipe,
     removeEntityAliasPipe,
     removeEntityRelationPipe,
     unlinkStoryEntityPipe,
@@ -15,6 +16,7 @@ import {
     type CreateEntityCommand,
     type CreateEntityRelationCommand,
     type LinkStoryEntityCommand,
+    type MergeEntitiesCommand,
     type RemoveEntityAliasCommand,
     type RemoveEntityRelationCommand,
     type UnlinkStoryEntityCommand,
@@ -36,6 +38,25 @@ export class EntitiesController {
             cursor,
             limit: clampLimit(limit),
         });
+    }
+
+    @Get("entities/dedup-candidates")
+    async listDedupCandidates() {
+        return this.entities.listDedupCandidates();
+    }
+
+    @Post("entities/merges")
+    async mergeEntities(@Body(mergeEntitiesPipe) parsed: MergeEntitiesCommand) {
+        try {
+            return await this.entities.mergeEntities({
+                canonicalEntityId: parsed.canonicalEntityId,
+                obsoleteEntityIds: parsed.obsoleteEntityIds,
+                actor: parsed.actor ?? null,
+                reason: parsed.reason ?? null,
+            });
+        } catch (error) {
+            mapDomainCommandError(error);
+        }
     }
 
     @Get("entities/:entityId")

@@ -3,6 +3,7 @@ import {
     useState,
 } from "react";
 import {
+    type EntityDedupCandidateGroup,
     type EntityDetail,
     type EntityRelationType,
     type EntitySummary,
@@ -28,6 +29,8 @@ export function useEntityWorkspace(ctx: WorkspaceContext, storyApi: StoryApi) {
      * 会把刚建的实体从侧栏抹掉（实测：创建后 7 秒内消失，且不会自己回来）。
      */
     const entityList = useGuardedList(setEntities);
+    const [dedupCandidates, setDedupCandidates] = useState<readonly EntityDedupCandidateGroup[]>([]);
+    const dedupList = useGuardedList(setDedupCandidates);
     const [entity, setEntity] = useState<EntityDetail | null>(null);
     const [openingEntityId, setOpeningEntityId] = useState<string | null>(null);
     const loadEntities = useCallback(async (): Promise<void> => {
@@ -39,6 +42,16 @@ export function useEntityWorkspace(ctx: WorkspaceContext, storyApi: StoryApi) {
             // 实体列表读取失败不阻断主 Feed；显式打开时才暴露错误。
         }
     }, [entityList]);
+
+    const loadDedupCandidates = useCallback(async (): Promise<void> => {
+        const read = dedupList.beginRead();
+        try {
+            const list = await client.listEntityDedupCandidates();
+            dedupList.writeFromRead(list.items, read);
+        } catch {
+            // 候选发现失败不阻断主列表展示。
+        }
+    }, [dedupList]);
 
     const openEntity = async (entityId: string): Promise<void> => {
         setOpeningEntityId(entityId);
@@ -165,15 +178,35 @@ export function useEntityWorkspace(ctx: WorkspaceContext, storyApi: StoryApi) {
         await refreshStoryAfterEntityChange();
     };
 
+    const mergeEntities = async (input: {
+        canonicalEntityId: string;
+        obsoleteEntityIds: readonly string[];
+        actor?: string | null;
+        reason?: string | null;
+    }): Promise<EntityDetail> => {
+        const merged = await client.mergeEntities({
+            ...input,
+            obsoleteEntityIds: [...input.obsoleteEntityIds],
+        });
+        if (entity?.entity.id === merged.entity.id) {
+            setEntity(merged);
+        }
+        await Promise.all([loadEntities(), loadDedupCandidates()]);
+        return merged;
+    };
+
 
     return {
         addEntityAliasPage,
         createEntity,
         createRelationFromEntityPage,
+        dedupCandidates,
         entities,
         entity,
         linkEntityToStory,
+        loadDedupCandidates,
         loadEntities,
+        mergeEntities,
         openEntity,
         openingEntityId,
         removeEntityAliasPage,

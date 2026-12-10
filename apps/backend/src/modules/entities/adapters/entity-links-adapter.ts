@@ -38,6 +38,7 @@ export class PrismaEntityLinksAdapter implements StoryEntityLinkWriterPort {
         if (!canonicalStoryId) {
             throw new StoryNotFoundError(input.storyId);
         }
+        await this.entities.assertNotMerged(input.entityId);
         const entity = await this.prisma.entity.findUnique({
             where: { id: input.entityId },
             select: { id: true },
@@ -98,6 +99,7 @@ export class PrismaEntityLinksAdapter implements StoryEntityLinkWriterPort {
         if (!canonicalStoryId) {
             throw new StoryNotFoundError(input.storyId);
         }
+        await this.entities.assertNotMerged(input.entityId);
         const entity = await this.prisma.entity.findUnique({
             where: { id: input.entityId },
             select: { id: true },
@@ -156,6 +158,8 @@ export class PrismaEntityLinksAdapter implements StoryEntityLinkWriterPort {
                 `Entity relation must be between distinct entities: ${input.fromEntityId}`,
             );
         }
+        await this.entities.assertNotMerged(input.fromEntityId);
+        await this.entities.assertNotMerged(input.toEntityId);
         const entities = await this.prisma.entity.findMany({
             where: { id: { in: [input.fromEntityId, input.toEntityId] } },
             select: { id: true },
@@ -219,6 +223,8 @@ export class PrismaEntityLinksAdapter implements StoryEntityLinkWriterPort {
         actor?: string | null;
         reason?: string | null;
     }): Promise<EntityDetail | null> {
+        await this.entities.assertNotMerged(input.fromEntityId);
+        await this.entities.assertNotMerged(input.toEntityId);
         const entity = await this.prisma.entity.findUnique({
             where: { id: input.fromEntityId },
             select: { id: true },
