@@ -26,6 +26,10 @@ import {
     createWorkspaceArtifactPublishAction,
     createWorkspaceSynthesisWorkflowDefinition,
 } from "../modules/workspaces/index.js";
+import {
+    createAgentChatActions,
+    createAgentChatWorkflowDefinition,
+} from "../modules/conversations/index.js";
 import { IngestWorkflowControlService } from "../modules/workflow/index.js";
 import { createWorkerAgentInvocationV2Action } from "../worker/agent-action-v2.js";
 import { createWorkerAdminServer, type ComponentHealth, type WorkerAdminServer } from "../worker/admin/index.js";
@@ -172,6 +176,7 @@ export async function runBackendWorker(): Promise<void> {
                 createStoryAgentWorkflowDefinition(),
                 createStoryDeepReadWorkflowDefinition(),
                 createWorkspaceSynthesisWorkflowDefinition(),
+                createAgentChatWorkflowDefinition(),
             ],
             actions: [
                 createWorkerAgentInvocationV2Action({
@@ -198,6 +203,10 @@ export async function runBackendWorker(): Promise<void> {
                 createStoryAgentSaveAction(core.adapters.storyAgentCandidateRepo),
                 createStoryDeepReadPublishAction(repository),
                 createWorkspaceArtifactPublishAction(core.adapters.workspaceSynthesis),
+                ...createAgentChatActions({
+                    store: core.adapters.conversationChat,
+                    knowledge: core.adapters.conversationKnowledgeReader,
+                }),
             ],
             owner: instanceId,
             workerId: config.workerId,

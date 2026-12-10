@@ -876,6 +876,8 @@ model WorkflowRun {
   activeWorkspaces           Workspace[]                 @relation("WorkspaceActiveRun")
   workspaceArtifactRevision  WorkspaceArtifactRevision?
   workspaceGenerationRequest WorkspaceGenerationRequest?
+  activeConversations        AgentConversation[]         @relation("ConversationActiveRun")
+  conversationTurn           AgentConversationTurn?
 
   @@index([status, updatedAt])
   @@index([sourceInstanceId, createdAt])
@@ -1042,4 +1044,70 @@ model WorkspaceInteractionState {
   stateJson     String
   updatedAt     DateTime  @updatedAt
   workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model AgentConversation {
+  id              String                  @id @default(cuid())
+  title           String                  @default("新对话")
+  modelId         String?
+  revision        Int                     @default(1)
+  activeRunId     String?
+  activeTurnId    String?
+  activeStartedAt DateTime?
+  deletedAt       DateTime?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  activeRun       WorkflowRun?            @relation("ConversationActiveRun", fields: [activeRunId], references: [id], onDelete: Restrict)
+  messages        AgentMessage[]
+  turns           AgentConversationTurn[]
+
+  @@index([activeRunId])
+  @@index([deletedAt, updatedAt])
+}
+
+model AgentMessage {
+  id             String            @id @default(cuid())
+  conversationId String
+  turnId         String?
+  sequence       Int
+  role           String
+  content        String
+  citationsJson  String?
+  toolTraceJson  String?
+  provider       String?
+  model          String?
+  usageJson      String?
+  costJson       String?
+  createdAt      DateTime          @default(now())
+  conversation   AgentConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, sequence])
+  @@index([conversationId, createdAt])
+  @@index([turnId])
+}
+
+model AgentConversationTurn {
+  id                 String            @id @default(cuid())
+  conversationId     String
+  idempotencyKey     String            @unique
+  requestHash        String
+  userMessageId      String            @unique
+  assistantMessageId String?           @unique
+  workflowRunId      String            @unique
+  modelId            String?
+  status             String
+  currentStepLabel   String?
+  stepsJson          String            @default("[]")
+  provider           String?
+  model              String?
+  usageJson          String?
+  costJson           String?
+  errorCode          String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  conversation       AgentConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  workflowRun        WorkflowRun       @relation(fields: [workflowRunId], references: [id], onDelete: Restrict)
+
+  @@index([conversationId, createdAt])
+  @@index([status, updatedAt])
 }

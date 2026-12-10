@@ -5,6 +5,7 @@ import {
     Home,
     Inbox,
     LayoutGrid,
+    MessageSquare,
     RefreshCcw,
     Settings,
     Tag,
@@ -31,6 +32,7 @@ export const NAV_GROUPS = [
             { href: "/library", label: messages.shell.nav.items.library, icon: Inbox },
             { href: "/topics", label: messages.shell.nav.items.topics, icon: Target },
             { href: "/workspaces", label: messages.shell.nav.items.workspaces, icon: LayoutGrid, exact: false },
+            { href: "/chat", label: messages.shell.nav.items.chat, icon: MessageSquare, exact: false },
             { href: "/entities", label: messages.shell.nav.items.entities, icon: Users },
             { href: "/system", label: messages.shell.nav.items.system, icon: Waypoints },
         ],
@@ -72,7 +74,7 @@ export function SideNav() {
             <nav
                 aria-label={messages.shell.nav.ariaLabel}
                 className={cn(
-                    "flex flex-col gap-[calc(1rem*var(--nav-scale))] rounded-[var(--radius-card)] border border-border bg-card p-[calc(0.625rem*var(--nav-scale))]",
+                    "flex max-h-[calc(100vh-7rem)] flex-col gap-[calc(1rem*var(--nav-scale))] overflow-y-auto rounded-[var(--radius-card)] border border-border bg-card p-[calc(0.625rem*var(--nav-scale))]",
                     "shadow-[var(--elevation-card)]",
                 )}
             >

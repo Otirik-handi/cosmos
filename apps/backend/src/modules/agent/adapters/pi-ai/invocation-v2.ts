@@ -167,13 +167,33 @@ function toPiContext(input: AgentInvocationV2Input, model: AgentModelSnapshot): 
         .filter((message) => message.role === "system")
         .map((message) => message.content)
         .join("\n\n");
-    const messages = input.messages
+    const messages: Context["messages"] = input.messages
         .filter((message) => message.role !== "system")
         .map((message) => {
             if (message.role === "assistant") {
+                const content: AssistantMessage["content"] = [];
+                if (message.content.length > 0 || !message.toolCalls?.length) {
+                    content.push({ type: "text" as const, text: message.content });
+                }
+                if (message.toolCalls && message.toolCalls.length > 0) {
+                    message.toolCalls.forEach((call, index) => {
+                        const args =
+                            typeof call.arguments === "object"
+                            && call.arguments !== null
+                            && !Array.isArray(call.arguments)
+                                ? (call.arguments as Record<string, unknown>)
+                                : {};
+                        content.push({
+                            type: "toolCall" as const,
+                            id: call.id ?? `call_${index + 1}`,
+                            name: call.name,
+                            arguments: args,
+                        });
+                    });
+                }
                 return {
                     role: "assistant" as const,
-                    content: [{ type: "text" as const, text: message.content }],
+                    content,
                     api: model.api,
                     provider: model.providerId,
                     model: model.modelId,
@@ -185,7 +205,19 @@ function toPiContext(input: AgentInvocationV2Input, model: AgentModelSnapshot): 
                         totalTokens: 0,
                         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
                     },
-                    stopReason: "stop" as const,
+                    stopReason: message.toolCalls && message.toolCalls.length > 0
+                        ? ("toolUse" as const)
+                        : ("stop" as const),
+                    timestamp: Date.now(),
+                };
+            }
+            if (message.role === "tool" && message.toolCallId) {
+                return {
+                    role: "toolResult" as const,
+                    toolCallId: message.toolCallId,
+                    toolName: message.name ?? "tool",
+                    content: [{ type: "text" as const, text: message.content }],
+                    isError: false,
                     timestamp: Date.now(),
                 };
             }
@@ -195,7 +227,6 @@ function toPiContext(input: AgentInvocationV2Input, model: AgentModelSnapshot): 
                 timestamp: Date.now(),
             };
         });
-
     return {
         ...(system ? { systemPrompt: system } : {}),
         messages,
@@ -222,7 +253,11 @@ function mapResponseV2(
         .join("");
     const toolCalls = response.content
         .filter((part): part is Extract<AssistantMessage["content"][number], { type: "toolCall" }> => part.type === "toolCall")
-        .map((part) => ({ name: part.name, arguments: part.arguments }));
+        .map((part) => ({
+            ...(typeof part.id === "string" && part.id.trim().length > 0 ? { id: part.id } : {}),
+            name: part.name,
+            arguments: part.arguments,
+        }));
     const finishReason = response.stopReason === "toolUse"
         ? "tool_call"
         : response.stopReason === "length"

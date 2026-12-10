@@ -25,10 +25,19 @@ const jsonValueSchema = z.custom<JsonValue>(
     { message: "value must be JSON-safe." },
 );
 
+export const agentInvocationToolCallSchema = z.object({
+    id: z.string().trim().min(1).max(200).optional(),
+    name: z.string().trim().min(1),
+    arguments: jsonValueSchema,
+}).strict();
+export type AgentInvocationToolCall = z.infer<typeof agentInvocationToolCallSchema>;
+
 export const agentInvocationMessageSchema = z.object({
     role: z.enum(["system", "user", "assistant", "tool"]),
     content: z.string(),
     name: z.string().trim().min(1).optional(),
+    toolCallId: z.string().trim().min(1).max(200).optional(),
+    toolCalls: agentInvocationToolCallSchema.array().optional(),
 }).strict();
 export type AgentInvocationMessage = z.infer<typeof agentInvocationMessageSchema>;
 
@@ -65,12 +74,6 @@ export const agentInvocationV2InputSchema = z.object({
     metadata: z.record(z.string(), jsonValueSchema).default({}),
 }).strict();
 export type AgentInvocationV2Input = z.infer<typeof agentInvocationV2InputSchema>;
-
-export const agentInvocationToolCallSchema = z.object({
-    name: z.string().trim().min(1),
-    arguments: jsonValueSchema,
-}).strict();
-export type AgentInvocationToolCall = z.infer<typeof agentInvocationToolCallSchema>;
 
 export const agentInvocationUsageSchema = z.object({
     inputTokens: z.number().int().nonnegative(),

@@ -13,7 +13,7 @@ import { resolvePrismaCliPath } from "../../../src/shared/storage/prisma-cli.js"
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../..");
 const temporaryParent = join(repositoryRoot, ".agent/tmp");
 const source = join(repositoryRoot, "apps/backend/prisma");
-const boundary = "20261210110000_collection_plan_contract_cleanup";
+const boundary = "20261210120000_agent_conversations_v1";
 const require = createRequire(import.meta.url);
 
 function run(root: string, label: string, args: string[], environment: NodeJS.ProcessEnv): void {
@@ -64,7 +64,7 @@ async function snapshot(root: string): Promise<string> {
     await copyFile(join(source, "migrations/migration_lock.toml"), join(migrations, "migration_lock.toml"));
     const names = (await readdir(join(source, "migrations"), { withFileTypes: true }))
         .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-    if (names.length !== 54 || names.at(-1) !== boundary) {
+    if (names.length !== 55 || names.at(-1) !== boundary) {
         throw new Error("Re-audit the migration boundary before executing this suite.");
     }
     const manifest = [{ path: "source-schema.prisma", sha256: createHash("sha256").update(original).digest("hex") },

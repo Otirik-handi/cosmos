@@ -285,16 +285,10 @@ export {
 
 export * from "./workspace.js";
 export * from "./read-state.js";
-
+export * from "./conversation.js";
 /** HTTP 传输层（原 @cosmos/transport-http）：视图/命令 schema 的唯一实现包内门面。 */
 export type { CosmosEventSource, HttpCosmosClientOptions, StoryDeepReadClient } from "./http/types.js";
 export { CosmosTransportError } from "./http/types.js";
-
-import { WorkspacesClient } from "./http/client-workspaces.js";
-
-/**
- * 产品 API 的 HTTP 客户端。实现按资源域拆在继承链上（
- * `HttpCosmosClientBase` → 平台 → 来源 → 内容 → 用户组织 → 看板 → Provider/model → ConfiguredModel → SystemConfig → Workspaces），
- * 本文件只做门面：消费方与导出面与拆分前一致。
- */
-export class HttpCosmosClient extends WorkspacesClient {}
+import { ConversationsClient } from "./http/client-conversations.js";
+/** 产品 API HTTP 客户端门面（沿资源域继承链组装至 ConversationsClient）。 */
+export class HttpCosmosClient extends ConversationsClient {}

@@ -7,6 +7,14 @@ type	ActionManifest
 type	ActionRef
 type	AddEntityAliasCommand
 type	AddTopicMemberCommand
+type	AgentCitationTargetType
+type	AgentConversationCommandAck
+type	AgentConversationDetail
+type	AgentConversationList
+type	AgentConversationRequestHashInput
+type	AgentConversationSummary
+type	AgentConversationTurn
+type	AgentConversationTurnStatus
 type	AgentInvocationBudget
 type	AgentInvocationInput
 type	AgentInvocationMessage
@@ -15,6 +23,12 @@ type	AgentInvocationTool
 type	AgentInvocationToolCall
 type	AgentInvocationUsage
 type	AgentInvocationV2Input
+type	AgentMessage
+type	AgentMessageCitation
+type	AgentMessagePage
+type	AgentMessageRole
+type	AgentToolStepStatus
+type	AgentToolTraceStep
 type	AiHotSourceConfig
 type	Annotation
 type	AnnotationList
@@ -69,6 +83,7 @@ type	ContentProfileContract
 type	ContentRepresentationContract
 type	ContentSourceContract
 type	CosmosEventSource
+type	CreateAgentConversationCommand
 type	CreateAnnotationCommand
 type	CreateBackupCommand
 type	CreateBlockCommand
@@ -156,6 +171,8 @@ type	LibraryIngestOutput
 type	LinkEntryRelationCommand
 type	LinkEntryStoryCommand
 type	LinkStoryEntityCommand
+type	ListAgentConversationsQuery
+type	ListAgentMessagesQuery
 type	ListWorkspacesQuery
 type	ManifestHash
 type	MarkStoryReadCommand
@@ -225,6 +242,8 @@ type	SavedViewList
 type	SearchPage
 type	SearchQuery
 type	SearchResult
+type	SendAgentMessageCommand
+type	SendAgentMessageResponse
 type	ServiceError
 type	ServiceErrorCode
 type	SetBlockVisibilityCommand
@@ -308,6 +327,7 @@ type	TriggerKind
 type	UnlinkEntryRelationCommand
 type	UnlinkEntryStoryCommand
 type	UnlinkStoryEntityCommand
+type	UpdateAgentConversationCommand
 type	UpdateAnnotationCommand
 type	UpdateBlockConfigCommand
 type	UpdateBoardCommand
@@ -367,6 +387,14 @@ value	actionManifestSchema
 value	actionRefSchema
 value	addEntityAliasCommandSchema
 value	addTopicMemberCommandSchema
+value	agentCitationTargetTypeSchema
+value	agentConversationCommandAckSchema
+value	agentConversationDetailSchema
+value	agentConversationListSchema
+value	agentConversationRequestHashInputSchema
+value	agentConversationSummarySchema
+value	agentConversationTurnSchema
+value	agentConversationTurnStatusSchema
 value	agentInvocationBudgetSchema
 value	agentInvocationInputSchema
 value	agentInvocationMessageSchema
@@ -375,6 +403,12 @@ value	agentInvocationToolCallSchema
 value	agentInvocationToolSchema
 value	agentInvocationUsageSchema
 value	agentInvocationV2InputSchema
+value	agentMessageCitationSchema
+value	agentMessagePageSchema
+value	agentMessageRoleSchema
+value	agentMessageSchema
+value	agentToolStepStatusSchema
+value	agentToolTraceStepSchema
 value	aiHotSourceConfigSchema
 value	annotationListSchema
 value	annotationSchema
@@ -436,6 +470,8 @@ value	contentRepresentationSchema
 value	contentSelectionCommandSchema
 value	contentSelectionResultSchema
 value	contentSourceSchema
+value	conversationLimits
+value	createAgentConversationCommandSchema
 value	createAnnotationCommandSchema
 value	createBackupCommandSchema
 value	createBlockCommandSchema
@@ -525,6 +561,8 @@ value	libraryIngestOutputSchema
 value	linkEntryRelationCommandSchema
 value	linkEntryStoryCommandSchema
 value	linkStoryEntityCommandSchema
+value	listAgentConversationsQuerySchema
+value	listAgentMessagesQuerySchema
 value	listWorkspacesQuerySchema
 value	manifestHashSchema
 value	markStoryReadCommandSchema
@@ -599,6 +637,8 @@ value	savedViewSchema
 value	searchPageSchema
 value	searchQuerySchema
 value	searchResultSchema
+value	sendAgentMessageCommandSchema
+value	sendAgentMessageResponseSchema
 value	serviceErrorCodeSchema
 value	serviceErrorSchema
 value	setBlockVisibilityCommandSchema
@@ -685,6 +725,7 @@ value	triggerKindSchema
 value	unlinkEntryRelationCommandSchema
 value	unlinkEntryStoryCommandSchema
 value	unlinkStoryEntityCommandSchema
+value	updateAgentConversationCommandSchema
 value	updateAnnotationCommandSchema
 value	updateBlockConfigCommandSchema
 value	updateBoardCommandSchema

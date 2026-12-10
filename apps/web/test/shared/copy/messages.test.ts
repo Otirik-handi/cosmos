@@ -27,6 +27,7 @@ describe("集中文案模块", () => {
         // 分册名就是界面区域名；改动这里等于改入口形状，应当是显式决定。
         expect(Object.keys(messages).toSorted()).toEqual([
             "automation",
+            "chat",
             "common",
             "home",
             "library",

@@ -86,6 +86,12 @@ import {
     createWorkspaceBindingTargetResolver,
     createWorkspaceStoryReader,
 } from "../modules/workspaces/index.js";
+import {
+    AgentChatWorkflowControl,
+    PrismaConversationChatAdapter,
+    PrismaConversationsAdapter,
+    createConversationKnowledgeReader,
+} from "../modules/conversations/index.js";
 import { IngestPersistenceOrchestrator } from "./ingest-orchestration.js";
 import { createCompositionTargetReaders } from "./target-readers.js";
 
@@ -353,6 +359,25 @@ export function createBackendCore(options: BackendCoreOptions = {}) {
         failureCodes: storyAgentFailureCodes,
     });
 
+    const conversations = new PrismaConversationsAdapter(prisma);
+    const conversationChat = new PrismaConversationChatAdapter(
+        prisma,
+        (conversationId) => conversations.getConversation(conversationId),
+    );
+    const conversationKnowledgeReader = createConversationKnowledgeReader({
+        contentSearch,
+        contentQuery,
+        stories: storyRead,
+        topics,
+        entities,
+        savedViews,
+        workspaces,
+    });
+    const conversationChatControl = new AgentChatWorkflowControl({
+        store: conversationChat,
+        systemConfig: systemConfigRepo,
+    });
+
     return {
         logger,
         catalog,
@@ -398,6 +423,9 @@ export function createBackendCore(options: BackendCoreOptions = {}) {
             storyDeepRead,
             workspaces,
             workspaceSynthesis,
+            conversations,
+            conversationChat,
+            conversationKnowledgeReader,
             systemConfigRepo,
             systemBackup,
         },
@@ -420,6 +448,7 @@ export function createBackendCore(options: BackendCoreOptions = {}) {
             postIngestKnowledge,
             storyDeepReadControl,
             workspaceSynthesisControl,
+            conversationChatControl,
         },
         initialize: () => storage.initialize(),
         close: () => storage.close(),

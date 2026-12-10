@@ -1,4 +1,5 @@
 import { automation } from "@/shared/copy/areas/automation";
+import { chat } from "@/shared/copy/areas/chat";
 import { common } from "@/shared/copy/areas/common";
 import { home } from "@/shared/copy/areas/home";
 import { library } from "@/shared/copy/areas/library";
@@ -38,4 +39,5 @@ export const messages = {
     readState,
     notices,
     workspaces,
+    chat,
 } as const;

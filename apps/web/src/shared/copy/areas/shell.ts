@@ -14,6 +14,7 @@ export const shell = {
             library: "信息库",
             topics: "话题",
             workspaces: "工作区",
+            chat: "对话",
             entities: "Entity",
             system: "系统产出",
             organize: "整理",

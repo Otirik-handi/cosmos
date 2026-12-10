@@ -45,6 +45,14 @@ const POST_TASK44_ADDED_ROUTES = [
     "POST /api/v1/read-states/batch",
     "GET /api/v1/entities/dedup-candidates",
     "POST /api/v1/entities/merges",
+    "GET /api/v1/agent-conversations",
+    "POST /api/v1/agent-conversations",
+    "GET /api/v1/agent-conversations/:conversationId",
+    "PATCH /api/v1/agent-conversations/:conversationId",
+    "POST /api/v1/agent-conversations/:conversationId/removals",
+    "GET /api/v1/agent-conversations/:conversationId/messages",
+    "POST /api/v1/agent-conversations/:conversationId/messages",
+    "POST /api/v1/agent-conversations/:conversationId/cancellations",
 ] as const;
 
 const POST_TASK44_REMOVED_ROUTES = [
@@ -169,7 +177,7 @@ describe("AppModule full API route table (160 routes zero-diff guard)", () => {
 
     it("no longer registers transitional AppController and composes modular controllers", () => {
         expect(controllers).not.toContain("AppController");
-        expect(controllers.length).toBe(19);
+        expect(controllers.length).toBe(20);
     });
 
     it("preserves the single SSE route and single global-prefix exclusion", () => {

@@ -408,6 +408,34 @@ export function createBuiltinManifestCatalog(): StaticCatalog {
         outputSchema: builtinSchema("cosmos.workspace-synthesis.output@1", {
             type: "object",
         }),
+    }, {
+        id: "cosmos.agent-chat",
+        version: 1,
+        ref: "cosmos.agent-chat@1",
+        kind: "knowledge",
+        provider: "cosmos",
+        manifestHash: builtinHash("builtin:cosmos.agent-chat@1"),
+        status: "enabled",
+        requiredActionRefs: [
+            "agent.invoke@2",
+            "agent-chat.record-step@1",
+            "agent-chat.execute-tool@1",
+            "agent-chat.finalize-turn@1",
+        ],
+        requiredBackendCapabilities: {
+            processRestart: true,
+            multiWorker: true,
+            leases: true,
+            externalReceipts: true,
+            valueReferences: true,
+        },
+        inputSchema: builtinSchema("cosmos.agent-chat.input@1", {
+            type: "object",
+            required: ["kind", "conversationId", "turnId", "userMessageId", "resolvedModelId", "messages", "budget"],
+        }),
+        outputSchema: builtinSchema("cosmos.agent-chat.output@1", {
+            type: "object",
+        }),
     }];
     const actionDefinitions: readonly ActionDefinitionManifest[] = [
         {
@@ -530,6 +558,45 @@ export function createBuiltinManifestCatalog(): StaticCatalog {
             status: "enabled",
             inputSchema: builtinSchema("workspace-artifact.publish.input@1", { type: "object" }),
             outputSchema: builtinSchema("workspace-artifact.publish.output@1", { type: "object" }),
+        },
+        {
+            id: "agent-chat.record-step",
+            version: 1,
+            ref: "agent-chat.record-step@1",
+            provider: "cosmos",
+            manifestHash: builtinHash("builtin:agent-chat.record-step@1"),
+            effectMode: "none",
+            executionPlacement: "host",
+            requiredCapabilities: ["library:write"],
+            status: "enabled",
+            inputSchema: builtinSchema("agent-chat.record-step.input@1", { type: "object" }),
+            outputSchema: builtinSchema("agent-chat.record-step.output@1", { type: "object" }),
+        },
+        {
+            id: "agent-chat.execute-tool",
+            version: 1,
+            ref: "agent-chat.execute-tool@1",
+            provider: "cosmos",
+            manifestHash: builtinHash("builtin:agent-chat.execute-tool@1"),
+            effectMode: "none",
+            executionPlacement: "trusted_worker",
+            requiredCapabilities: ["library:read"],
+            status: "enabled",
+            inputSchema: builtinSchema("agent-chat.execute-tool.input@1", { type: "object" }),
+            outputSchema: builtinSchema("agent-chat.execute-tool.output@1", { type: "object" }),
+        },
+        {
+            id: "agent-chat.finalize-turn",
+            version: 1,
+            ref: "agent-chat.finalize-turn@1",
+            provider: "cosmos",
+            manifestHash: builtinHash("builtin:agent-chat.finalize-turn@1"),
+            effectMode: "none",
+            executionPlacement: "host",
+            requiredCapabilities: ["library:write"],
+            status: "enabled",
+            inputSchema: builtinSchema("agent-chat.finalize-turn.input@1", { type: "object" }),
+            outputSchema: builtinSchema("agent-chat.finalize-turn.output@1", { type: "object" }),
         },
     ];
 

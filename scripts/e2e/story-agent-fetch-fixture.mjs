@@ -19,10 +19,79 @@ globalThis.fetch = async (input, init) => {
     }
     const body = requestSchema.parse(await request.json());
     const system = body.messages.find((message) => message.role === "system")?.content ?? "";
+    calls += 1;
+    const chunk = (delta, finishReason, usage) => ({ id: `chatcmpl-synthetic-${calls}`, object: "chat.completion.chunk",
+        created: 1_793_000_000, model: body.model, choices: [{ index: 0, delta, finish_reason: finishReason }],
+        ...(usage ? { usage } : {}) });
+
+    if (system.includes("Cosmos Knowledge Manager")) {
+        if (body.model.endsWith("-hold")) {
+            await new Promise((resolve) => setTimeout(resolve, 20_000));
+        }
+        if (body.model.endsWith("-fail")) {
+            throw new Error("Synthetic chat failure");
+        }
+        const usage = {
+            prompt_tokens: 12,
+            completion_tokens: 18,
+            total_tokens: 30,
+            prompt_tokens_details: { cached_tokens: 0 },
+        };
+        const toolMessages = body.messages.filter((m) => m.role === "tool");
+        const lastUser = [...body.messages].reverse().find((m) => m.role === "user");
+        const userText = typeof lastUser?.content === "string" ? lastUser.content : "";
+
+        if (toolMessages.length === 0 && Array.isArray(body.tools) && body.tools.length > 0) {
+            const match = userText.match(/ChatLoopStory_[a-zA-Z0-9_-]+/);
+            const queryArg = match ? match[0] : userText.slice(0, 40);
+            const toolCallDelta = {
+                role: "assistant",
+                content: null,
+                tool_calls: [
+                    {
+                        index: 0,
+                        id: `call_chat_${calls}`,
+                        type: "function",
+                        function: {
+                            name: "search_stories",
+                            arguments: JSON.stringify({ query: queryArg, limit: 5 }),
+                        },
+                    },
+                ],
+            };
+            const events = [chunk(toolCallDelta, null), chunk({}, "tool_calls", usage)];
+            return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") + "data: [DONE]\n\n", {
+                headers: { "content-type": "text/event-stream" },
+            });
+        }
+
+        let citedStoryId = null;
+        let citedTitle = "本地信息库条目";
+        const lastTool = toolMessages.at(-1);
+        if (lastTool && typeof lastTool.content === "string") {
+            try {
+                const toolJson = JSON.parse(lastTool.content);
+                const first = Array.isArray(toolJson.stories) ? toolJson.stories[0] : null;
+                if (first && typeof first.storyId === "string") {
+                    citedStoryId = first.storyId;
+                    if (typeof first.title === "string") citedTitle = first.title;
+                }
+            } catch {
+                // ignore parse fallback
+            }
+        }
+        const answer = citedStoryId
+            ? `根据本地信息库检索结果，已找到相关条目「${citedTitle}」。[cite:story:${citedStoryId}] [cite:story:fake-hallucinated-id]`
+            : "本地信息库暂未检索到匹配条目，请尝试其他关键词。";
+        const events = [chunk({ role: "assistant", content: answer }, null), chunk({}, "stop", usage)];
+        return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") + "data: [DONE]\n\n", {
+            headers: { "content-type": "text/event-stream" },
+        });
+    }
+
     const user = body.messages.find((message) => message.role === "user");
     const userContent = user?.content ?? "null";
     const parsed = JSON.parse(userContent);
-    calls += 1;
     let responseText;
     if (system.includes('"headline"') && system.includes('Only cite supplied source identities')) {
         const mode = body.model.endsWith("-hold") ? "hold" : body.model.endsWith("-fail") ? "fail" : "normal";
@@ -167,9 +236,6 @@ globalThis.fetch = async (input, init) => {
         responseText = JSON.stringify({ task: prompt.task, title: `Synthetic generated title ${storyCall}`,
             summary: `Isolated model summary ${storyCall}`, keyFacts: [] });
     }
-    const chunk = (delta, finishReason, usage) => ({ id: `chatcmpl-synthetic-${calls}`, object: "chat.completion.chunk",
-        created: 1_793_000_000, model: body.model, choices: [{ index: 0, delta, finish_reason: finishReason }],
-        ...(usage ? { usage } : {}) });
     const usage = body.model === "synthetic-story-model" || body.model.startsWith("synthetic-workspace")
         ? { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30,
             prompt_tokens_details: { cached_tokens: 0 } }

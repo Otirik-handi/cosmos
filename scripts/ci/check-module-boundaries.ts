@@ -21,6 +21,7 @@ const ALLOWED_MODULE_DAG: Record<string, readonly string[]> = {
     topics: ["board", "workflow"],
     story: ["content", "topics", "entities", "organize", "board", "agent", "workflow"],
     workspaces: ["content", "topics", "organize", "story", "agent", "workflow"],
+    conversations: ["content", "topics", "entities", "organize", "story", "workspaces", "agent", "workflow"],
 };
 
 
