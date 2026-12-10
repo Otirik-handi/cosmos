@@ -94,7 +94,7 @@ Story Workflow 由 Worker 调用模型，Application 校验提案后将 invocati
 
 以下边界不能因配置文件、设计文档或局部测试存在而视为已验证：
 
-- Docker/Compose 的实际启动和容器验收；当前环境未完成 Docker CLI 验证。
+- Docker/Compose 的公网认证部署、升级回滚与长时运维（注：2026-11-27 已通过 `bun run test:docker` 最小 4-service Compose 构建、健康检查、共享卷与 RSS Run/Feed 验收）。
 - 指向真实外网的 RSS 长期采集；fixture 或受控来源通过不等于真实来源稳定性已验证。
 - 长时双 Worker 接管、压力、时钟漂移，以及特定 SIGTERM 活跃 Attempt deadline 场景。
 - 真实平台的限流、长期稳定性、跨环境登录态和完整 Ingest parity。
